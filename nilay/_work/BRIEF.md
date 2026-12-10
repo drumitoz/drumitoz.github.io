@@ -1,0 +1,21 @@
+# Nilay textbook-grounded curriculum research packet
+
+Read the assigned PDFs in /workspace/scratch/ca1dfab8b9e3/grade7_download (books/ and additional-versions/). Read actual chapter content, not just contents pages. Existing 17-course metadata and 58 lessons: curriculum-work/existing.json. Produce original Persian educational content suitable for an Iranian seventh-grader, based on those exact books. This is a bounded curriculum research/content task; do not edit website checkout, use Git, publish, or spawn agents.
+
+Goal: cover ALL textbook core lessons/chapters for assigned courses, with correct simple explanations, worked examples, meaningful educational visuals and practice increasing in difficulty. You may split chapters into several lessons for depth. Do not claim literal reproduction of every exercise. No generic copied template prose, no invented lesson titles or attributed quotes. Religious/political material should be described faithfully as the textbook's perspective, avoid presenting political judgments as neutral facts. No personal-data prompts. No risky practical experiments or unsupervised tool/electrical work. Health material: only age-appropriate textbook concepts, no individualized advice. Pronunciation/recitation cannot be validated by text alone: acknowledge audio/teacher requirement.
+
+Write a JSON object to your assigned packet path, with `courses` array. Each course object:
+- id (existing course ID), sourceBook (exact book title), sourceFile (path relative grade7_download), sourceEdition (verified text or null), sourceNotes (short audit note)
+- sourceUnits: array {title, pdfPages:[start,end], lessonIds:[...]}, covering actual contents. PDF page numbers are ONE-BASED physical pages, not printed numbers; check them.
+- lessons: preserve existing IDs for lessons with matching topics and meaning. If replacing with materially different topic use a NEW id. New IDs numeric suffix > existing max, e.g. `5-4`. Order by textbook sequence (IDs need not sequential order).
+
+Every lesson should have:
+{id,title,chapter,goal,hook,body:[4-8 short clear teaching paragraphs covering topic in steps],example:string,workedExamples:[{title,steps:[3-6 concrete solving/explanation steps],answer}],question,options:[3],correct:0-based,explanation,exercises:[...],task,modelAnswer,misconception:{wrong,why,right},visual:{kind:'flow'|'compare'|'table'|'cycle'|'parts',title,items:[{label,text}],caption},source:{pdfPages:[start,end],unit:title},lab:existing lab string if directly appropriate otherwise null}
+- `question/options/correct/explanation` retained for backward compatibility; `exercises` must contain FOUR DISTINCT original questions, not simple paraphrases. Easy understanding, application, misconception, transfer. Include at least one numeric/text input when suitable.
+- Exercise schema: {id:'q1'...,type:'choice'|'input',level:'آسان'|'متوسط'|'چالش',prompt,options:[...] for choice,correct:index for choice,answers:[exact acceptable string forms] for input,hint,explanation}. Inputs should only be used with short unambiguous answers, not essay grading. All questions have hints and explanatory feedback. No duplicates within lesson. Keep answer keys balanced.
+- Visual must teach the specific topic. No decorative generic steps. Table/compare labels distinct; each text short. Precise geometric/biological/spatial diagrams may be given as `visualSVG` original SVG string with accessible title, exact labels, viewBox, no external links/scripts. Root can render. Keep maximum 5 visual items per row; large tables fine.
+- body can use short formulas in plain text, no HTML needed. Persian digits or Latin consistent; code/English examples exact. No Markdown tables inside strings.
+- 2 worked examples preferred where useful, at least 1 per lesson. A clear task and model answer for self-check, no fake automated evaluation of free writing.
+- Do not provide placeholders or link-only lessons. All source units must have genuine teaching content.
+
+Output an accompanying `<packet>-audit.md`: exact PDF sources read, coverage counts, any unavoidable gaps/uncertainties and factual checks performed. Inspect representative rendered PDF pages if extraction ambiguous. Check generated JSON validity and answer indices before reporting. Leave all files only in curriculum-work.
