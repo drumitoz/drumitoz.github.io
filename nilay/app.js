@@ -54,6 +54,7 @@ const isDone = lid => solvedIn(lid) >= META.get(lid).n;
 const courseStats = c => { const n = c.lessons.reduce((a, l) => a + l.n, 0), s = c.lessons.reduce((a, l) => a + solvedIn(l.id), 0); return { n, s, p: n ? s / n : 0, done: c.lessons.filter(l => isDone(l.id)).length }; };
 const totals = () => { let s = 0, d = 0; for (const c of COURSES) { const t = courseStats(c); s += t.s; d += t.done; } return { s, d, p: s / TOTAL_EX }; };
 const nextIn = c => c.lessons.find(l => !isDone(l.id)) || c.lessons[0];
+const after = m => { const a = m.c.lessons, i = a.findIndex(l => l.id === m.id); return a.slice(i).find(l => !isDone(l.id)) || nextIn(m.c); };
 function streak() { let n = 0; const d = new Date(); const k = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; if (!state.days[k(d)]) d.setDate(d.getDate() - 1); while (state.days[k(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
 const pct = p => fa(p > 0 && p < .01 ? 1 : Math.floor(p * 100)) + '٪';
 
@@ -62,7 +63,7 @@ const DIG = '0-9۰-۹', SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ';
 const OP = /[=×÷≠≤≥≈≅↔→/^√+\-−<>،,]/, EDGE = /[\s.:|=×÷≠≤≥≈≅↔→/^<>+\-−]/;
 const RUN = new RegExp(`[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
 const SIGN = new RegExp(`^[+\\-−][${DIG}A-Za-z(]`);
-const ltr = t => `<bdi class="m" dir="ltr">${esc(t)}</bdi>`;
+const ltr = t => `<bdi class="m${t.length < 26 ? ' nb' : ''}" dir="ltr">${esc(t)}</bdi>`;
 function mathRun(run) {
   if (!OP.test(run) || !new RegExp(`[${DIG}A-Za-z□]`).test(run) || /[A-Za-z]{4}/.test(run)) return esc(run);
   // a full stop or colon followed by a space ends one formula and starts the next
@@ -81,26 +82,30 @@ function mathRun(run) {
   return OP.test(core) ? esc(run.slice(0, a)) + ltr(core) + esc(run.slice(b)) : esc(run);
 }
 function isolate(s) {
-  if (/[⁦⁧‎]/.test(s)) return esc(s);
-  if (!/[؀-ۯۺ-ۿ]/.test(s) && /[A-Za-z]/.test(s)) return `<bdi dir="ltr" class="en">${esc(s)}</bdi>`;
+  if (/[\u2066\u2067\u200e]/.test(s)) return s.split(/(\u2066[^\u2069]*\u2069)/).map(t => t.charCodeAt(0) === 0x2066 ? esc(t) : mathIn(t)).join('');
+  if (!/[\u0600-\u06ef\u06fa-\u06ff]/.test(s) && /[A-Za-z]/.test(s)) return `<bdi dir="ltr" class="en">${esc(s)}</bdi>`;
+  return mathIn(s);
+}
+function mathIn(s) {
   let out = '', last = 0;
   for (const m of s.matchAll(RUN)) { out += esc(s.slice(last, m.index)) + mathRun(m[0]); last = m.index + m[0].length; }
   return out + esc(s.slice(last));
 }
-let speakable = false;
+let speakable = false, code = false;
 function rich(s) {
   let h = isolate(String(s ?? ''));
-  h = h.replace(/⁦([^⁩]*)⁩/g, (_, t) => speakable && /[A-Za-z]{2}/.test(t)
-    ? `<bdi dir="ltr" lang="en" class="en" data-act="say" title="گوش بده">${t}</bdi>` : `<bdi dir="ltr" class="en">${t}</bdi>`);
+  h = h.replace(/\u2066([^\u2069]*)\u2069/g, (_, t) => speakable && /[A-Za-z]{2}/.test(t)
+    ? `<bdi dir="ltr" lang="en" class="en" data-act="say" title="گوش بده">${t}</bdi>` : `<bdi dir="ltr" class="${code ? 'code' : 'en'}">${t}</bdi>`);
   return h;
 }
-const plain = s => String(s ?? '').replace(/[⁦-⁩]/g, '');
+const voice = lid => { const c = courseOf(lid).id; speakable = c === 7 || c === 8; code = c === 17; };
+const plain = s => String(s ?? '').replace(/[\u2066-\u2069]/g, '');
 
 /* answers: Persian digits, harakat, ZWNJ, hamza forms, spaces and final punctuation are ignored */
 function norm(s) {
   s = String(s).normalize('NFC').trim().toLowerCase();
   s = s.replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632);
-  s = s.replace(/[​-‏⁠-⁩؜﻿]/g, '').replace(/[ً-ٰٟـ]/g, '');
+  s = s.replace(/[\u200b-\u200f\u2060-\u2069\u061c\ufeff]/g, '').replace(/[\u064b-\u065f\u0670\u0640]/g, '');
   s = s.replace(/[يىئ]/g, 'ی').replace(/ك/g, 'ک').replace(/[أإٱ]/g, 'ا').replace(/ؤ/g, 'و').replace(/ۀ/g, 'ه');
   s = s.replace(/[−–—]/g, '-').replace(/٫/g, '.').replace(/(\d)[٬,](?=\d{3}(\D|$))/g, '$1').replace(/[’‘`]/g, "'").replace(/[×*]/g, '×');
   s = s.replace(/\s*([+\-×÷/=:^(),])\s*/g, '$1').replace(/\s+/g, ' ');
@@ -120,7 +125,7 @@ function moon(mood = 'happy', cls = '') {
   const mouth = {
     happy: '<path d="M90 118q10 10 20 0" class="ln"/>',
     cheer: '<path d="M87 116h26q-2 17-13 17t-13-17Z" fill="#b02a63"/><path d="M93 128q7-5 14 0-3 5-7 5t-7-5Z" fill="#ff9cc0"/>',
-    think: '<path d="M96 121q5-3 9 1" class="ln"/>',
+    think: '<path d="M93 119q6 6 13 0" class="ln"/>',
     sad: '<path d="M91 124q9-8 18 0" class="ln"/>',
     sleep: '<ellipse cx="100" cy="120" rx="4" ry="5" fill="#b02a63"/>'
   }[mood];
@@ -136,7 +141,7 @@ ${mood === 'sleep' ? '<g class="zz" fill="#c98bd0" font-weight="800"><text x="16
 }
 /* a moon that fills up with progress */
 function phase(p, size = 44, label = '') {
-  p = Math.max(0, Math.min(1, p)); const r = 20, rx = Math.abs(1 - 2 * p) * r;
+  p = p > 0 ? Math.max(.07, Math.min(1, p)) : 0; const r = 20, rx = Math.abs(1 - 2 * p) * r;
   const lit = p <= 0 ? '' : p >= 1 ? `<circle cx="24" cy="24" r="${r}" class="lit"/>` : `<path class="lit" d="M24 4A20 20 0 0 1 24 44A${rx.toFixed(2)} 20 0 0 ${p < .5 ? 0 : 1} 24 4Z"/>`;
   return `<svg class="phase" viewBox="0 0 48 48" width="${size}" height="${size}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><circle cx="24" cy="24" r="${r}" class="dark"/>${lit}${p >= 1 ? '<path d="m15 25 6 6 12-13" class="tick"/>' : ''}</svg>`;
 }
@@ -148,7 +153,7 @@ const reduced = () => state.calm || matchMedia('(prefers-reduced-motion: reduce)
 const SHAPES = ['<path d="M20 5c-3-3-7-1-8 2-1-3-5-5-8-2s-1 7 2 10l6 6 6-6c3-3 5-7 2-10Z"/>', '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z"/>', '<path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11Z"/>'];
 const TINTS = ['#f277a8', '#c79cf0', '#ffb48a', '#ffd36b', '#ff9fc6', '#9fd8c4'];
 function sky() {
-  const n = innerWidth < 700 ? 9 : 18; let h = '';
+  const n = innerWidth < 700 ? 8 : 18; let h = '';
   for (let i = 0; i < n; i++) { const x = (i * 61.8 + 7) % 100, s = 10 + (i * 7) % 16; h += `<svg viewBox="0 0 24 24" style="left:${x.toFixed(1)}%;width:${s}px;color:${TINTS[i % 6]};--d:${18 + (i * 5) % 17}s;--w:${-((i * 4.3) % 30).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (14 + i % 5 * 9)}px">${SHAPES[i % 3]}</svg>`; }
   $('#sky').innerHTML = h;
 }
@@ -191,7 +196,7 @@ ${storageOK ? '' : '<p class="warn" role="alert">این مرورگر اجازه�
 }
 
 /* ---------- home ---------- */
-function greeting() { const h = new Date().getHours(); return h < 5 ? 'شب‌به‌خیر' : h < 12 ? 'صبح‌به‌خیر' : h < 17 ? 'ظهر‌به‌خیر' : h < 20 ? 'عصر‌به‌خیر' : 'شب‌به‌خیر'; }
+function greeting() { const h = new Date().getHours(); return h < 5 ? 'شب به‌خیر' : h < 12 ? 'صبح به‌خیر' : h < 17 ? 'ظهر به‌خیر' : h < 20 ? 'عصر به‌خیر' : 'شب به‌خیر'; }
 function courseCard(c, i) {
   const t = courseStats(c);
   return `<a class="card course ${c.color}" href="#c/${c.id}" style="--i:${i}"><span class="tile">${I(c.icon)}</span><span class="ct"><strong>${esc(c.title)}</strong><small>${fa(c.lessons.length)} درس · ${fa(t.n)} تمرین</small></span>${phase(t.p, 38, 'پیشرفت ' + pct(t.p))}<span class="cp"><i style="--p:${t.p * 100}%"></i></span></a>`;
@@ -205,7 +210,7 @@ function week() {
 }
 function home() {
   const t = totals(), last = state.last && META.get(state.last), todayN = state.days[today()] || 0, w = Object.keys(state.wrong).length;
-  const go = last ? (isDone(last.id) ? META.get(nextIn(last.c).id) : last) : META.get('1-10') || META.get(COURSES[0].lessons[0].id);
+  const go = last ? (isDone(last.id) ? META.get(after(last).id) : last) : META.get('1-10') || META.get(COURSES[0].lessons[0].id);
   const line = t.s === 0 ? 'هر تمرینی که حل کنی، یک تکه از ماه روشن می‌شود. از هر درسی که دوست داری شروع کن.' : t.p >= 1 ? 'ماهت کاملِ کامل شد! تو فوق‌العاده‌ای.' : `تا الان ${fa(t.s)} تمرین حل کرده‌ای و ${pct(t.p)} ماهت روشن شده.`;
   return `<section class="hero"><div class="scene" aria-hidden="true"><svg class="cloud a" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg><svg class="cloud b" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg><svg class="cloud c" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg>${[...Array(9)].map((_, i) => `<svg class="tw" viewBox="0 0 24 24" style="left:${(i * 41 + 6) % 96}%;top:${(i * 29 + 8) % 62}%;--w:${(i * .7).toFixed(1)}s;width:${9 + i % 4 * 5}px">${SHAPES[2]}</svg>`).join('')}</div>
 <div class="htext"><h1>${greeting()}، ${esc(state.name)}!</h1><p>${line}</p>
@@ -264,7 +269,7 @@ function tabSelf(l) {
 }
 function lessonPage(l, tab) {
   const { c, i, prev, next } = around(l.id), ti = STEPS.findIndex(s => s[0] === tab);
-  speakable = c.id === 7 || c.id === 8;
+  voice(l.id);
   const marked = state.marks.includes(l.id);
   const body = [tabLearn, tabExample, tabDrill, tabSelf][ti](l);
   const fwd = ti < 3 ? `<a class="btn" href="#l/${l.id}/${STEPS[ti + 1][0]}">${STEPS[ti + 1][1]}</a>` : next ? `<a class="btn" href="#l/${next.id}">درس بعدی</a>` : `<a class="btn" href="#c/${c.id}">پایان کتاب</a>`;
@@ -291,7 +296,7 @@ function exHTML(mode, lid, q, i) {
   if (q.type === 'choice') mid = `<div class="opts">${q.options.map((o, j) => { const cls = end && j === q.correct ? 'right' : s.picked.includes(j) ? 'wrong' : ''; return `<button class="opt ${cls}" data-act="pick" data-k="${k}" data-j="${j}" ${end || s.picked.includes(j) ? 'disabled' : ''}><span class="dot">${cls === 'right' ? '✓' : cls === 'wrong' ? '✕' : fa(j + 1)}</span><span>${rich(o)}</span></button>`; }).join('')}</div>`;
   else mid = `<form class="inp" data-k="${k}"><input name="v" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" ${num ? 'inputmode="text"' : ''} aria-label="جواب تو" placeholder="جواب را بنویس" value="${esc(end ? (s.solved && s.val) || plain(q.answers[0]) : s.val)}" ${end ? 'disabled' : ''}>${end ? '' : '<button class="btn" type="submit">بررسی</button>'}${!end && ar.length ? `<div class="keysx">${ar.map(ch => `<button type="button" data-act="chr" data-ch="${ch}">${ch}</button>`).join('')}</div>` : ''}</form>`;
   let fb = '';
-  if (s.solved) fb = `<div class="fb ok" role="status"><b>${s.tries || mode !== 'L' ? CHEERS[(lid.length + q.id.charCodeAt(1) + s.tries) % CHEERS.length] : 'این را قبلاً حل کرده‌ای.'}</b><p>${rich(q.explanation)}</p></div>`;
+  if (s.solved) fb = `<div class="fb ok" role="status"><b>${s.fresh ? CHEERS[(lid.length + q.id.charCodeAt(1) + s.tries) % CHEERS.length] : 'این را قبلاً حل کرده‌ای.'}</b><p>${rich(q.explanation)}</p></div>`;
   else if (s.shown) fb = `<div class="fb see" role="status"><b>جواب این است${q.type === 'input' ? `: ${rich(q.answers[0])}` : ''}</b><p>${rich(q.explanation)}</p></div>`;
   else if (s.tries) fb = `<div class="fb no" role="status"><b>هنوز نه؛ یک بار دیگر نگاه کن.</b><p>${rich(q.hint)}</p></div>`;
   else if (s.hint) fb = `<div class="fb hint" role="status"><b>راهنما</b><p>${rich(q.hint)}</p></div>`;
@@ -300,7 +305,7 @@ function exHTML(mode, lid, q, i) {
 }
 const findQ = k => { const [mode, lid, qid] = k.split('_'); const l = lessonOf(lid); return { mode, lid, l, q: l.exercises.find(x => x.id === qid), i: mode === 'L' ? l.exercises.findIndex(x => x.id === qid) : sess.i }; };
 function redraw(k, anim) {
-  const { mode, lid, l, q, i } = findQ(k); speakable = /^[78]-/.test(lid);
+  const { mode, lid, l, q, i } = findQ(k); voice(lid);
   const old = document.getElementById(k); if (!old) return; old.outerHTML = exHTML(mode, lid, q, i);
   const el = document.getElementById(k); if (anim) el.classList.add(anim);
   if (mode === 'L') { const c = $('#cnt'); if (c) c.textContent = `${fa(solvedIn(lid))}/${fa(l.exercises.length)}`; } else sessBar();
@@ -311,17 +316,17 @@ function answer(k, v) {
   s.val = typeof v === 'string' ? v : '';
   if (isRight(q, v)) {
     const was = isDone(lid), first = s.tries === 0;
-    s.solved = true; state.days[today()] = (state.days[today()] || 0) + 1;
+    s.solved = s.fresh = true; state.days[today()] = (state.days[today()] || 0) + 1;
     (state.ans[lid] ??= {})[q.id] = s.tries + 1;
-    if (mode !== 'L' && first && !s.hint) delete state.wrong[wk];
+    if (mode !== 'L' && first && !s.hint) delete state.wrong[wk]; if (mode !== 'L') delete ES[keyOf('L', lid, q.id)];
     save(); if (mode !== 'L') sess.ok[sess.i] = first;
-    const el = redraw(k, 'pop'); burst(el.querySelector('.right, .inp'));
+    const el = redraw(k, 'pop'); burst(el?.querySelector('.right, .inp'));
     if (mode === 'L' && !was && isDone(lid)) { const f = $('#fin'); f.innerHTML = finish(l); setTimeout(() => { burst(f, true); f.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); }, 900); }
   } else {
     s.tries++; if (typeof v === 'number') s.picked.push(v);
     state.wrong[wk] = (state.wrong[wk] || 0) + 1; save(); if (mode !== 'L') sess.ok[sess.i] = false;
     if (q.type === 'choice' && s.picked.length >= q.options.length - 1) s.shown = true;
-    const el = redraw(k, 'wob'); el.querySelector('input:not([disabled])')?.focus();
+    const el = redraw(k, 'wob'); el?.querySelector('input:not([disabled])')?.focus();
   }
 }
 
@@ -353,7 +358,7 @@ function playPage() {
     const ok = sess.ok.filter(x => x === true).length, p = ok / n;
     return `<section class="result">${moon(p >= .6 ? 'cheer' : 'happy', 'xl')}<h1>${fa(ok)} از ${fa(n)} در اولین تلاش</h1><p>${p >= .9 ? 'فوق‌العاده! این بخش را خیلی خوب بلدی.' : p >= .6 ? 'خیلی خوب بود. آن چند تای سخت را یک بار دیگر مرور کن.' : 'شروع خوبی بود. درسش را یک بار بخوان و دوباره امتحان کن؛ همین‌طور یاد می‌گیریم.'}</p><div class="dots">${dots()}</div><div class="acts"><button class="btn" data-act="replay">یک دور دیگر</button><a class="btn soft" href="#review">مرور اشتباه‌ها</a><a class="btn soft" href="#home">خانه</a></div></section>`;
   }
-  const [lid] = sess.items[sess.i], m = META.get(lid), q = currentQ(), s = est(sess.mode, lid, q); speakable = /^[78]-/.test(lid);
+  const [lid] = sess.items[sess.i], m = META.get(lid), q = currentQ(), s = est(sess.mode, lid, q); voice(lid);
   return `<div class="play ${m.c.color}"><div class="head"><h1>${esc(sess.title)}</h1><a class="lnk" href="#${sess.mode === 'R' ? 'review' : 'practice'}">پایان</a></div><div class="dots" id="dots">${dots()}</div><p class="from">${esc(m.c.title)} · <a href="#l/${lid}">${rich(m.title)}</a></p>${exHTML(sess.mode, lid, q, sess.i)}<div class="nextbar"><span></span><button class="btn" id="nx" data-act="next" ${s.solved || s.shown ? '' : 'disabled'}>${sess.i + 1 < n ? 'تمرین بعدی' : 'دیدن نتیجه'}</button></div></div>`;
 }
 function reviewPage() {
@@ -391,7 +396,7 @@ async function render() {
   let m = h.match(/^course\/(\d+)(?:\/(\d+))?$/); // links of the first version
   if (m) { const id = `${m[1]}-${m[2] || 1}`; history.replaceState(null, '', '#' + (h = META.has(id) && m[2] ? `l/${id}` : `c/${m[1]}`)); }
   const [r, a, b] = h.split('/'); let body, cls = '', route = r, title = 'نیلای';
-  speakable = false;
+  speakable = code = false;
   try {
     if (r === 'c' || r === 'l') {
       const c = r === 'c' ? COURSES.find(x => x.id === Number(a)) : META.get(a)?.c;
@@ -417,7 +422,7 @@ async function render() {
     if (r === 'l') initLabs();
     if (!keep) { if (same) { const s = $('.steps'); if (scrollY > s.offsetTop - 70) scrollTo(0, s.offsetTop - 70); } else scrollTo(0, 0); }
   };
-  if (document.startViewTransition && !reduced() && !keep && !document.hidden) document.startViewTransition(go); else go();
+  if (document.startViewTransition && !reduced() && !keep && !document.hidden) { const t = document.startViewTransition(go); for (const x of [t.ready, t.finished, t.updateCallbackDone]) x.catch(() => {}); } else go();
   lastRoute = h;
 }
 function paint(route, body, cls) { $('#app').innerHTML = shell(route, body, cls); }
@@ -437,7 +442,7 @@ document.addEventListener('click', async ev => {
     case 'show': { const { mode, lid, q } = findQ(d.k); est(mode, lid, q).shown = true; redraw(d.k); break; }
     case 'again': { const { mode, lid, q } = findQ(d.k); ES[d.k] = { tries: 0, picked: [], val: '', hint: false, shown: false, solved: false }; est(mode, lid, q); redraw(d.k); break; }
     case 'chr': { const i = b.closest('form').v, p = i.selectionStart ?? i.value.length; i.setRangeText(d.ch, p, i.selectionEnd ?? p, 'end'); i.focus(); break; }
-    case 'step': case 'stepall': { const lid = location.hash.split('/')[1], l = lessonOf(lid), k = lid + d.i; shown[k] = d.act === 'step' ? (shown[k] ?? 1) + 1 : 99; speakable = /^[78]-/.test(lid); $('.tab').innerHTML = tabExample(l); $(`#we${d.i} li:last-child`)?.classList.add('rise'); break; }
+    case 'step': case 'stepall': { const lid = location.hash.split('/')[1], l = lessonOf(lid), k = lid + d.i; shown[k] = d.act === 'step' ? (shown[k] ?? 1) + 1 : 99; voice(lid); $('.tab').innerHTML = tabExample(l); $(`#we${d.i} li:last-child`)?.classList.add('rise'); break; }
     case 'mark': { const on = state.marks.includes(d.id); state.marks = on ? state.marks.filter(x => x !== d.id) : [...state.marks, d.id]; save(); b.classList.toggle('on', !on); b.setAttribute('aria-pressed', !on); if (!on) burst(b); toast(on ? 'نشان برداشته شد.' : 'به دفترچه‌ات اضافه شد.'); break; }
     case 'say': if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.textContent); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } break;
     case 'pc': { const c = Number(d.c); pick.c.has(c) ? pick.c.size > 1 && pick.c.delete(c) : pick.c.add(c); b.setAttribute('aria-pressed', pick.c.has(c)); break; }
@@ -458,9 +463,9 @@ document.addEventListener('click', async ev => {
   }
 });
 document.addEventListener('submit', ev => { const f = ev.target.closest('.inp'); if (!f) return; ev.preventDefault(); const v = f.v.value; if (!v.trim()) return f.v.focus(); answer(f.dataset.k, v); });
-let noteT; document.addEventListener('input', ev => {
+let noteT = 0; document.addEventListener('input', ev => {
   const t = ev.target;
-  if (t.dataset.note) { state.notes[t.dataset.note] = t.value; if (!t.value.trim()) delete state.notes[t.dataset.note]; clearTimeout(noteT); noteT = setTimeout(() => { const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); }
+  if (t.dataset.note) { state.notes[t.dataset.note] = t.value; if (!t.value.trim()) delete state.notes[t.dataset.note]; clearTimeout(noteT); noteT = setTimeout(() => { noteT = 0; const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); }
   else if (t.id === 'find') $('#found').innerHTML = found(t.value);
   else if (t.id === 'nm') { state.name = t.value.trim() || 'نیلای'; save(); }
   else if (t.type === 'range') initLabs();
@@ -470,7 +475,7 @@ document.addEventListener('change', async ev => {
   try { if (f.size > 6e6) throw 0; state = clean(JSON.parse(await f.text())); for (const k in ES) delete ES[k]; save(); applyTheme(); toast('پیشرفتت برگشت.'); location.hash = 'home'; } catch { toast('این فایل را نشناختم؛ فایل پشتیبان همین سایت را بده.'); }
 });
 addEventListener('hashchange', render);
-addEventListener('pagehide', save);
+addEventListener('pagehide', () => { if (noteT) save(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'auto') { applyTheme(); } });
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('hid', document.hidden));
 applyTheme(); sky(); render();
