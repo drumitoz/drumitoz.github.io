@@ -61,7 +61,8 @@ const pct = p => fa(p > 0 && p < .01 ? 1 : Math.floor(p * 100)) + '٪';
 /* ---------- text: keep maths and English in the right direction ---------- */
 const DIG = '0-9۰-۹', SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ';
 const OP = /[=×÷≠≤≥≈≅↔→/^√+\-−<>،,]/, EDGE = /[\s.:|=×÷≠≤≥≈≅↔→/^<>+\-−]/;
-const RUN = new RegExp(`[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
+const INB = '(?:[^()\\u0621-\\u064a\\u067e-\\u06cc،,]|\\([^()،,\\u0621-\\u064a\\u067e-\\u06cc]{1,8}\\)){1,16}', PAIR = `\\(${INB}[،,]${INB}\\)`;
+const RUN = new RegExp(`[ .:]*(?:[A-Za-z]{1,2}[′']?(?: *[=:])? *)?${PAIR}(?: *= *${PAIR})*|[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z′.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
 const SIGN = new RegExp(`^[+\\-−][${DIG}A-Za-z(]`);
 const ltr = t => `<bdi class="m${t.length < 26 ? ' nb' : ''}" dir="ltr">${esc(t)}</bdi>`;
 function mathRun(run) {
@@ -249,7 +250,7 @@ function visual(v) {
 }
 function tabLearn(l) {
   const half = Math.min(2, l.body.length), para = a => a.map(p => `<p>${rich(p)}</p>`).join('');
-  return `${bubble('think', `<p class="hook">${rich(l.hook)}</p>`)}<article class="text">${para(l.body.slice(0, half))}${l.visualSVG ? `<figure class="pic">${l.visualSVG}</figure>` : ''}${para(l.body.slice(half))}</article>${visual(l.visual)}${l.lab ? labHTML(l.lab) : ''}
+  return `${bubble('think', `<p class="hook">${rich(l.hook)}</p>`)}<article class="text">${para(l.body.slice(0, half))}${l.visualSVG ? `<figure class="pic">${l.visualSVG}</figure>` : ''}${l.visualSVG2 ? `${para(l.body.slice(half, -1))}<figure class="pic">${l.visualSVG2}</figure>${para(l.body.slice(-1))}` : para(l.body.slice(half))}</article>${visual(l.visual)}${l.lab ? labHTML(l.lab) : ''}
 <section class="keys"><h3>یادت بماند</h3><ul>${(l.keyPoints || []).map(k => `<li>${rich(k)}</li>`).join('')}</ul></section>
 <section class="trap"><h3>اشتباه رایج</h3><p class="no">${rich(l.misconception.wrong)}</p><p>${rich(l.misconception.why)}</p><p class="yes">${rich(l.misconception.right)}</p></section>`;
 }
