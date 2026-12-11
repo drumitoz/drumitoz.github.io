@@ -144,7 +144,7 @@ a.row:hover{transform:translateX(-7px);border-color:var(--c)}a.row:hover .go{ani
 .tab{position:relative}
 .text{font-size:1.07rem;line-height:2.15}.text p{margin-bottom:16px;max-width:68ch}
 .f1{fill:var(--f1)}.f2{fill:var(--f2)}.f3{fill:var(--f3)}.f4{fill:var(--f4)}.f5{fill:var(--f5)}
-.pic{background:var(--paper);border:1.5px solid var(--line);border-radius:28px;padding:18px;margin:8px 0 24px}.pic svg{direction:ltr;overflow:visible;display:block;width:100%;max-width:580px;max-height:600px;margin:auto;font-family:Vazirmatn,Tahoma,sans-serif;color:var(--ink)}.pic text:not([fill]){fill:currentColor}
+.pic{background:var(--paper);border:1.5px solid var(--line);border-radius:28px;padding:18px;margin:8px 0 24px}.pic svg{direction:ltr;overflow:visible;display:block;width:100%;max-width:580px;max-height:600px;margin:auto;font-family:Vazirmatn,Tahoma,sans-serif;color:var(--ink)}.pic text:not([fill]):not([class*=F]){fill:currentColor}
 /* ---------- drawings: colours for real things (blood, water, rock …) and gentle motion ---------- */
 .pic{--r:#dd4058;--rs:#ffd3d8;--b:#3b79cf;--bs:#cfe1fa;--w:#49a3de;--ws:#c9e8fa;--g:#3f9f70;--gs:#cdeedb;--y:#ffbf3c;--ys:#ffeec0;--e:#b9875a;--es:#ecd5ba;--k:#8f889f;--ks:#e2dfe9;--sk:#f9d3bd;--o:#f0843c;--os:#ffdcc2;--m:#f7a9bd;--p:#8a5fc0;--ps:#e6d9f8}
 :root[data-theme=dark] .pic{--r:#ff7387;--rs:#7d3247;--b:#79aefb;--bs:#304f84;--w:#5fb4ea;--ws:#27526f;--g:#6fd0a0;--gs:#2c5f4b;--y:#ffd062;--ys:#6b5327;--e:#b58c66;--es:#5f4838;--k:#a59eb6;--ks:#4c4560;--sk:#b5806b;--o:#ff9f61;--os:#744326;--m:#a34e69;--p:#c5a1f5;--ps:#513973}
