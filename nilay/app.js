@@ -1,70 +1,481 @@
 'use strict';
-const COURSES=window.NILAY_COURSES;
-const LESSONS=COURSES.flatMap(c=>c.lessons);
-const VALID_IDS=new Set(LESSONS.map(l=>l.id));
-const KEY='nilay.study.v1';
-const blank=()=>({version:1,name:'نیلای',theme:'rose',entered:false,completed:[],answers:{},notes:{},bookmarks:[],visits:[],lastLesson:'1-1',timer:{remaining:900,duration:900,running:false,end:0},updatedAt:null});
-let storageOK=true, state=blank(), activeTab='learn',filter='all',search='',choice=null,feedback=null,backup=null,toastHandle;
-const fa=n=>Number(n).toLocaleString('fa-IR');
-const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const $=s=>document.querySelector(s);
-const iconPaths={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',book:'<path d="M12 5C8 2 4 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-2-1-6-2-10 1Zm0 0v16"/>',math:'<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/>',science:'<path d="M9 3h6M10 3v7L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M8 14h8"/><circle cx="10" cy="18" r=".7"/><circle cx="14" cy="17" r=".7"/>',pen:'<path d="m15 3 6 6M3 21l6-1L21 8a2 2 0 0 0 0-3l-2-2a2 2 0 0 0-3 0L4 15l-1 6Zm1-6 5 5"/>',globe:'<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20M4 6h16M4 18h16"/>',language:'<path d="M3 4h11M8 2v2M5 4c0 6 4 9 8 11M12 4c0 6-4 9-9 11m11 6 4-11 4 11m-7-3h6"/>',notebook:'<rect x="5" y="2" width="16" height="20" rx="3"/><path d="M3 6h4M3 12h4M3 18h4M10 7h7M10 11h7M10 15h4"/>',quran:'<path d="M12 6c-4-3-7-2-10-1v14c4-1 7 0 10 2 3-2 6-3 10-2V5c-3-1-6-2-10 1Zm0 0v15"/><path d="m7 8 2 3-2 3-2-3 2-3Zm10 0 2 3-2 3-2-3 2-3Z"/>',heart:'<path d="M20 5c-3-3-7-1-8 2-1-3-5-5-8-2s-1 7 2 10l6 6 6-6c3-3 5-7 2-10Z"/>',tools:'<path d="M14 4a6 6 0 0 0-7 8l-5 5a3 3 0 0 0 5 5l5-5a6 6 0 0 0 8-7l-4 4-5-5 4-4Z"/>',palette:'<path d="M12 2a10 10 0 0 0 0 20h2c2 0 3-2 1-4-1-1 0-3 2-3h2c6 0 3-13-7-13Z"/><circle cx="7" cy="8" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="6" cy="13" r="1"/>',spark:'<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM20 2v4m-2-2h4"/>',flower:'<path d="M12 7C5-2 0 9 7 12c-9 7 2 12 5 5 7 9 12-2 5-5 9-7-2-12-5-5Z"/><circle cx="12" cy="12" r="3"/>',code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',check:'<path d="m5 12 4 4L20 5"/>',progress:'<path d="M4 20V10m8 10V4m8 16v-7M2 22h20"/>',settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><circle cx="16" cy="17" r="3" fill="currentColor" stroke="none"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',bookmark:'<path d="M6 3h12v19l-6-4-6 4V3Z"/>',search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',play:'<path d="m8 4 12 8-12 8V4Z"/>',star:'<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z"/>',cloud:'<path d="M7 19a6 6 0 1 1 1-12 7 7 0 0 1 13 4 4 4 0 0 1-1 8H7Z"/>',download:'<path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',close:'<path d="m5 5 14 14M5 19 19 5"/>',chevron:'<path d="m14 5-7 7 7 7"/>',bulb:'<path d="M8 18h8M9 22h6M8 16c0-3-4-4-4-8a8 8 0 0 1 16 0c0 4-4 5-4 8H8Z"/>',leaf:'<path d="M3 21 17 7M3 16C0 4 12 3 22 2c-1 10-2 22-14 19"/>',volume:'<path d="m2 8 10-5 10 5v10l-10 5-10-5V8Zm0 0 10 5 10-5M12 13v10"/>'};
-const I=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]||iconPaths.book}</svg>`;
-function validate(raw){if(!raw||raw.version!==1||typeof raw!=='object')throw Error('نسخهٔ فایل شناخته نشد.');const s=blank();s.name=typeof raw.name==='string'?raw.name.slice(0,30):s.name;s.theme=['rose','lavender','mint'].includes(raw.theme)?raw.theme:'rose';s.entered=!!raw.entered;s.completed=[...new Set((Array.isArray(raw.completed)?raw.completed:[]).filter(x=>VALID_IDS.has(x)))];s.bookmarks=[...new Set((Array.isArray(raw.bookmarks)?raw.bookmarks:[]).filter(x=>VALID_IDS.has(x)))];for(const l of LESSONS){const n=raw.notes?.[l.id];if(typeof n==='string')s.notes[l.id]=n.slice(0,15000);const a=raw.answers?.[l.id];if(a&&Number.isInteger(a.selected)&&a.selected>=0&&a.selected<l.options.length)s.answers[l.id]={selected:a.selected,solved:!!a.solved,attempts:Math.max(0,Math.min(1000,Number(a.attempts)||0))};}s.visits=[...new Set((Array.isArray(raw.visits)?raw.visits:[]).filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)))].slice(-1000);s.lastLesson=VALID_IDS.has(raw.lastLesson)?raw.lastLesson:'1-1';if(raw.timer&&typeof raw.timer==='object')s.timer={remaining:Math.max(0,Math.min(3600,Number(raw.timer.remaining)||0)),duration:[300,900,1500].includes(raw.timer.duration)?raw.timer.duration:900,running:raw.timer.running===true&&Number.isFinite(raw.timer.end)&&raw.timer.end>Date.now()-86400000,end:Number(raw.timer.end)||0};s.updatedAt=typeof raw.updatedAt==='string'?raw.updatedAt:null;return s;}
-try{const saved=localStorage.getItem(KEY);if(saved)state=validate(JSON.parse(saved));}catch(err){storageOK=false;}
-function save(){try{state.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;return true;}catch(err){storageOK=false;toast('ذخیره روی این مرورگر ممکن نشد؛ از تنظیمات نسخهٔ پشتیبان بگیر.');return false;}}
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastHandle);toastHandle=setTimeout(()=>t.classList.remove('show'),3600);}
-function current(){const h=location.hash.replace(/^#/,'');return h|| (state.entered?'home':'welcome');}
-function navigate(route){if(location.hash==='#'+route){render();}else location.hash=route;}
-function lessonRoute(id){return 'course/'+id.replace('-', '/');}
-function parts(){const x=current().split('/');const c=COURSES.find(c=>c.id===Number(x[1]));const l=c?.lessons.find(l=>l.id===`${c.id}-${Number(x[2])||1}`);return {c,l};}
-function name(){return e(state.name||'نیلای');}
-function brand(){return `<a class="brand" href="#home" aria-label="نیلای، صفحهٔ اصلی"><img src="./assets/favicon.svg" alt="" width="42" height="42"><span><strong>نیلای</strong><small lang="en" dir="ltr">little steps, big dreams</small></span></a>`;}
-function nav(route,label,ic){const active=current()===route||(route==='subjects'&&current().startsWith('course/'));return `<a class="nav-link ${active?'active':''}" href="#${route}" ${active?'aria-current="page"':''}>${I(ic)}${label}</a>`;}
-function shell(body){const today=new Intl.DateTimeFormat('fa-IR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());const warning=storageOK?'':`<div class="storage-notice" role="alert">ذخیرهٔ خودکار روی این مرورگر در دسترس نیست. برای نگه‌داشتن پیشرفت، از بخش تنظیمات نسخهٔ پشتیبان بگیر.</div>`;return `<div class="shell"><aside class="sidebar">${brand()}<nav aria-label="منوی اصلی">${nav('home','اتاق من','home')}${nav('subjects','درس‌های من','book')}${nav('notebook','دفترچهٔ من','notebook')}${nav('progress','مسیر یادگیری','progress')}</nav><div class="nav-divider"></div><div class="side-title">یک شروع کوچک</div>${COURSES.slice(0,5).map(c=>`<a class="side-course" href="#course/${c.id}/1"><span>${fa(c.id)}</span>${e(c.title)}</a>`).join('')}<div class="side-bottom"><div class="side-note">${I('flower')}<strong>با سرعت خودت شکوفا شو.</strong><p>لازم نیست همه‌چیز را یک‌روزه یاد بگیری.</p></div>${nav('settings','تنظیمات و پشتیبان','settings')}</div></aside><div class="main-shell"><header class="topbar"><span class="topbar-title">${today} · یک فرصت تازه برای یادگیری</span><div class="mobile-brand">${brand()}</div><div class="row"><span class="pill">${I('star')} پایهٔ هفتم</span><div class="row profile"><span><strong>${name()} جان</strong><small>دنیای کوچک یادگیری تو</small></span><span class="user-avatar" aria-hidden="true">${e((state.name||'ن').slice(0,1))}</span></div></div></header><main id="main" class="content" tabindex="-1">${warning}${body}<p class="footnote">ساخته‌شده با حوصله، برای یاد گرفتن با حال خوب.</p></main></div></div><nav class="bottom-nav" aria-label="ناوبری موبایل">${[['home','اتاق من','home'],['subjects','درس‌ها','book'],['notebook','دفترچه','notebook'],['progress','پیشرفت','progress'],['settings','تنظیمات','settings']].map(([r,t,ic])=>`<a href="#${r}" class="${current()===r||(r==='subjects'&&current().startsWith('course/'))?'active':''}">${I(ic)}<span>${t}</span></a>`).join('')}</nav>`;}
-function welcome(){return `<div class="welcome"><header class="welcome-nav">${brand()}<span class="pill">${I('flower')} یک گوشهٔ قشنگ، فقط برای یاد گرفتن</span><button class="btn secondary small" data-action="enter">ورود به کلاس</button></header><main id="main" class="welcome-main"><div class="welcome-copy"><span class="eyebrow">${I('spark')} به دنیای خودت خوش اومدی</span><h1>${name()} جان،<br>اینجا <em>رویاهایت</em><br>جوانه می‌زنند.</h1><p class="intro">یک کلاس رنگی، یک دفتر پر از کشف.<br>با هم یاد می‌گیریم، امتحان می‌کنیم و هر روز یک قدم جلوتر می‌رویم.</p><div class="welcome-actions"><button class="btn primary" data-action="enter">${I('flower')} بریم یاد بگیریم</button><a href="#subjects" class="btn secondary">دیدن درس‌ها</a></div><p class="muted tiny" style="margin-top:20px">${I('check')} از هرجا بمانی، همان‌جا ادامه می‌دهی.</p></div><div class="welcome-art"><img src="./assets/study-garden.svg" alt="تصویر یک گوشهٔ مطالعه با کتاب صورتی، گل، مداد و پنجرهٔ ماه‌تابی" width="760" height="660" fetchpriority="high"><div class="float-label one">${I('star')} هر قدم کوچک، یک ستاره</div><div class="float-label two">${I('book')} دنیای قشنگِ کشف کردن</div></div></main><div class="welcome-features"><div class="feature"><span class="icon-wrap">${I('book')}</span><div><strong>۱۷ کلاس، کنار هم</strong><small>همان ترتیب کتاب‌های هفتم</small></div></div><div class="feature"><span class="icon-wrap">${I('bulb')}</span><div><strong>یاد گرفتن با امتحان کردن</strong><small>توضیح، مثال و تمرین با پاسخ</small></div></div><div class="feature"><span class="icon-wrap">${I('notebook')}</span><div><strong>دفترچه‌ای که منتظرت می‌ماند</strong><small>ذخیره روی دستگاه و نسخهٔ پشتیبان</small></div></div></div><footer class="welcome-footer">ورود بدون حساب کاربری · پیشرفت روی همین مرورگر ذخیره می‌شود.</footer></div>`;}
-function courseCard(c){const done=c.lessons.filter(l=>state.completed.includes(l.id)).length;return `<a class="course-card card" href="#course/${c.id}/1"><div class="course-top"><span class="icon-wrap large ${c.color}">${I(c.icon)}</span><span class="course-number">${fa(c.id).padStart(2,'۰')}</span></div><div class="course-tag">${e(c.tag)}</div><h3>${e(c.title)}</h3><p>${e(c.description)}</p><div class="course-bottom"><div class="row between"><span>${fa(c.lessons.length)} جلسهٔ آموزشی</span><span>${fa(done)} از ${fa(c.lessons.length)}</span></div><div class="progress-track" role="progressbar" aria-label="پیشرفت ${e(c.title)}" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${c.lessons.length}"><span style="width:${done/c.lessons.length*100}%"></span></div><div class="course-enter"><span>${done?'ادامهٔ یادگیری':'بریم سر کلاس'}</span>${I('book')}</div></div></a>`;}
-function stats(){return `<div class="stats-row"><div class="stat card"><span class="icon-wrap rose">${I('book')}</span><div><strong>${fa(COURSES.length)}</strong><small>کلاس در دسترس</small></div></div><div class="stat card"><span class="icon-wrap mint">${I('check')}</span><div><strong>${fa(state.completed.length)}</strong><small>جلسهٔ کامل‌شده از ${fa(LESSONS.length)}</small></div></div><div class="stat card"><span class="icon-wrap lavender">${I('star')}</span><div><strong>${fa(state.visits.length)}</strong><small>روزِ یادگیری ثبت‌شده</small></div></div></div>`;}
-function timerHTML(){return `<div class="focus-card card"><div class="row between"><h3>یک قرار کوتاه با تمرکز</h3>${I('clock')}</div><div class="focus-time" id="timer-display" role="timer" aria-label="زمان باقی‌مانده">${timeText()}</div><div class="focus-controls"><button class="btn primary small" data-action="timer-toggle" id="timer-toggle">${state.timer.running?'مکث':'شروع تمرکز'}</button><button class="btn secondary small" data-action="timer-reset">از نو</button><label class="row">زمان <select id="timer-minutes" aria-label="مدت تمرکز" ${state.timer.running?'disabled':''}>${[[15,"۱۵ دقیقه"],[5,"۵ دقیقه"],[25,"۲۵ دقیقه"]].map(([v,t])=>`<option value="${v}" ${state.timer.duration===v*60?"selected":""}>${t}</option>`).join('')}</select></label></div><p class="muted tiny" style="margin-top:12px">یک کار کوچک انتخاب کن؛ همین کافی است.</p></div>`;}
-function home(){const resume=LESSONS.find(l=>l.id===state.lastLesson)||LESSONS[0];return `<section class="hero"><div class="hero-copy"><span class="eyebrow">${I('flower')} اتاق یادگیری تو</span><h1>${name()} جان،<br>امروز چی کشف کنیم؟</h1><p>قرار نیست از اول همه‌چیز را بلد باشی.<br>یک درس، یک تمرین، یک «آهان، فهمیدم!»</p><a href="#${lessonRoute(resume.id)}" class="btn primary">${I('play')}${state.completed.length||Object.keys(state.answers).length?'ادامهٔ آخرین درس':'شروع اولین کلاس'}</a></div><img class="hero-art" src="./assets/study-garden.svg" alt="کتاب و گل در گوشهٔ مطالعه" width="760" height="660"></section>${stats()}<div class="section-head"><div><h2>قفسهٔ درس‌های من</h2><p>از شمارهٔ یک شروع کن، یا سراغ درس دلخواهت برو.</p></div><a href="#subjects" class="text-link">همهٔ ۱۷ کلاس ${I('book')}</a></div><div class="courses-grid">${COURSES.slice(0,6).map(courseCard).join('')}</div><div class="home-bottom"><div class="gentle-card card">${I('spark')}<h3>اشتباه کردن، بخشی از یاد گرفتن است.</h3><p>در هر کلاس اول مفهوم را می‌بینی، بعد مثال را دنبال می‌کنی و در پایان خودت امتحان می‌کنی. جواب اشتباه هم یک فرصت تازه برای فهمیدن است.</p><a class="text-link" href="#notebook">یک فکر تازه در دفترچه‌ات بنویس ${I('pen')}</a></div>${timerHTML()}</div>`;}
-function catalog(){return `<div class="page-heading"><span class="eyebrow">${I('book')} قفسهٔ کامل کتاب‌ها</span><h1>برای هر درس، یک دنیای تازه</h1><p>۱۷ کتاب به همان ترتیب فهرست ما. کتاب‌های مکمل و نسخه‌های متفاوت با برچسب مشخص شده‌اند.</p></div><div class="catalog-tools"><label class="search-box">${I('search')}<input id="search" type="search" placeholder="اسم درس یا یک موضوع را پیدا کن…" aria-label="جست‌وجوی درس‌ها" value="${e(search)}"></label><div class="filter-chips" aria-label="فیلتر کلاس‌ها">${[['all','همهٔ کلاس‌ها'],['started','شروع‌شده‌ها'],['saved','نشان‌شده‌ها']].map(([v,t])=>`<button class="filter-chip ${filter===v?'active':''}" data-action="filter" data-value="${v}" aria-pressed="${filter===v}">${t}</button>`).join('')}</div></div><div id="course-results" class="courses-grid">${filteredCards()}</div><p class="muted tiny" style="margin-top:22px">این نسخه ۵۸ جلسهٔ همراه کتاب دارد. فهرست کامل سرفصل‌های هر کتاب داخل کلاس است؛ همهٔ جزئیات و تمرین‌های چاپی کتاب هنوز به جلسهٔ مستقل تبدیل نشده‌اند.</p>`;}
-function filteredCards(){const q=search.trim().replace(/ي/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase();const list=COURSES.filter(c=>(!q||[c.title,c.description,...c.syllabus,...c.lessons.map(l=>l.title)].join(' ').toLocaleLowerCase().includes(q))&&(filter==='all'||filter==='started'&&c.lessons.some(l=>state.answers[l.id]||state.completed.includes(l.id))||filter==='saved'&&c.lessons.some(l=>state.bookmarks.includes(l.id))));return list.map(courseCard).join('')||`<div class="empty card">${I('search')}<h3>هنوز چیزی اینجا نیست.</h3><p>نام کوتاه‌تری جست‌وجو کن یا فیلتر «همهٔ کلاس‌ها» را انتخاب کن.</p></div>`;}
-function classroom(){const {c,l}=parts();if(!c||!l)return `<div class="empty card"><h1>این جلسه پیدا نشد.</h1><a class="btn primary" href="#subjects">رفتن به درس‌ها</a></div>`;state.lastLesson=l.id;save();const completed=state.completed.includes(l.id);return `<div class="breadcrumbs"><a href="#subjects">درس‌های من</a><span>/</span><span>${e(c.title)}</span></div><div class="course-banner card"><span class="icon-wrap large ${c.color}">${I(c.icon)}</span><div><span class="eyebrow">کلاس ${fa(c.id)} · ${e(c.tag)}</span><h1>${e(c.title)}</h1><p>${e(c.description)}</p></div></div><div class="classroom"><aside class="lesson-sidebar card"><h2>جلسه‌های این کلاس</h2><p>${fa(c.lessons.filter(x=>state.completed.includes(x.id)).length)} از ${fa(c.lessons.length)} جلسه کامل شده</p><nav class="lesson-nav" aria-label="جلسه‌های ${e(c.title)}">${c.lessons.map((x,i)=>`<a href="#${lessonRoute(x.id)}" class="lesson-link ${x.id===l.id?'current':''} ${state.completed.includes(x.id)?'done':''}" ${x.id===l.id?'aria-current="page"':''}><span>${state.completed.includes(x.id)?I('check'):fa(i+1)}</span>${e(x.title)}</a>`).join('')}</nav><details class="syllabus"><summary>فهرست سرفصل‌های کتاب</summary><p>فهرست مرجع کتاب؛ جلسه‌های آموزشیِ آماده در بالای این بخش قرار دارند.</p><ol>${c.syllabus.map(x=>`<li>${e(x)}</li>`).join('')}</ol></details></aside><article class="lesson-body card"><div class="lesson-head"><div class="row between"><span class="eyebrow">جلسهٔ ${fa(c.lessons.indexOf(l)+1)} <span class="muted">· قدم‌به‌قدم</span></span><button class="btn icon-only bookmark ${state.bookmarks.includes(l.id)?'active':''}" data-action="bookmark" aria-label="نشان کردن این جلسه" aria-pressed="${state.bookmarks.includes(l.id)}">${I('bookmark')}</button></div><h2>${e(l.title)}</h2><p>${e(l.goal)}</p><div class="lesson-tabs" role="tablist" aria-label="بخش‌های جلسه">${[['learn','آموزش','book'],['practice','تمرین','pen'],['notes','دفترچه','notebook']].map(([v,t,ic])=>`<button class="lesson-tab ${activeTab===v?'active':''}" role="tab" aria-selected="${activeTab===v}" aria-controls="lesson-panel" id="tab-${v}" data-action="tab" data-value="${v}">${I(ic)} ${t}</button>`).join('')}</div></div><div id="lesson-panel" class="lesson-panel" role="tabpanel" aria-labelledby="tab-${activeTab}">${lessonPanel(l)}</div><footer class="lesson-footer">${completed?`<span class="lesson-complete">${I('check')} این قدم را برداشتی!</span>`:`<span class="muted">با پاسخ درست به تمرین، این جلسه کامل می‌شود.</span>`}${activeTab==='learn'?`<button class="btn primary small" data-action="tab" data-value="practice">حالا نوبت توست ${I('pen')}</button>`:nextLesson(c,l)}</footer></article></div>`;}
-function nextLesson(c,l){const n=c.lessons[c.lessons.indexOf(l)+1];return n?`<a href="#${lessonRoute(n.id)}" class="btn secondary small">جلسهٔ بعد ${I('book')}</a>`:`<a href="#subjects" class="btn secondary small">دیدن کلاس‌های دیگر</a>`;}
-function lessonPanel(l){if(activeTab==='notes')return `<h3 style="font-size:19px;margin-bottom:10px">چیزی که با زبان خودت می‌نویسی، می‌ماند.</h3><p class="muted" style="font-size:14px;margin-bottom:20px">${e(l.task)}</p>${noteInput(l)}<p class="muted tiny" style="margin-top:12px">یادداشت روی همین مرورگر ذخیره می‌شود. برای انتقال به دستگاه دیگر، از تنظیمات نسخهٔ پشتیبان بگیر.</p>`;if(activeTab==='practice')return quizHTML(l);return `<div class="lesson-text">${l.body.map(p=>`<p>${e(p)}</p>`).join('')}</div><div class="example"><strong>${I('bulb')} با هم یک مثال ببینیم</strong><p dir="auto">${e(l.example)}</p></div>${l.lab?labHTML(l.lab):''}<div class="row" style="margin-top:15px;color:var(--muted);font-size:13px">${I('leaf')} یک بار مثال را بدون نگاه کردن به توضیح، برای خودت تعریف کن.</div>`;}
-function noteInput(l){return `<label class="note-label" for="lesson-note">یادداشت من <span class="save-status" id="save-status">${storageOK?'ذخیرهٔ خودکار روی دستگاه':'ذخیره در دسترس نیست'}</span></label><textarea id="lesson-note" class="note-input" data-note="${l.id}" maxlength="15000" placeholder="با زبان خودت بنویس؛ چی یاد گرفتی؟ کجا هنوز سؤال داری؟">${e(state.notes[l.id]||'')}</textarea>`;}
-function optionOrder(l){const order=l.options.map((_,i)=>i);const shift=(Number(l.id.split('-')[0])+Number(l.id.split('-')[1]))%order.length;return [...order.slice(shift),...order.slice(0,shift)];}
-function quizHTML(l){const a=state.answers[l.id];const solved=a?.solved;return `<div class="quiz"><div class="quiz-label">${I('spark')} یک تمرین کوتاه برای مطمئن شدن</div><h3>${e(l.question)}</h3><div class="options" role="group" aria-label="گزینه‌های پاسخ">${optionOrder(l).map((x,i)=>`<button class="option ${choice===x?'selected':''}" data-action="choice" data-value="${x}" aria-pressed="${choice===x}"><span class="option-letter">${['الف','ب','ج'][i]}</span><span dir="auto">${e(l.options[x])}</span></button>`).join('')}</div><div class="quiz-actions"><button class="btn primary" data-action="check" ${choice===null?'disabled':''}>بررسی پاسخ ${I('check')}</button><button class="btn secondary" data-action="hint">یک راهنمایی کوچک</button></div><div id="feedback" aria-live="polite">${feedbackHTML(l)}</div>${solved&&!feedback?`<div class="feedback good"><strong>${I('check')} قبلاً این تمرین را درست حل کردی.</strong><p>برای مرور می‌توانی دوباره تلاش کنی.</p></div>`:''}<div class="writing-task"><h3>${I('pen')} حالا با زبان خودت</h3><p>${e(l.task)}</p>${noteInput(l)}<p class="muted tiny" style="margin-top:10px">این بخش برای فکر کردن و نوشتن توست و نمره‌دهی خودکار ندارد.</p></div></div>`;}
-function feedbackHTML(l){if(!feedback)return '';if(feedback==='hint')return `<div class="feedback retry"><strong>یک سرنخ</strong><p>${e(l.goal)} به مثالِ بخش آموزش برگرد و ببین کدام رابطه یا نکته برای این سؤال کاربرد دارد.</p></div>`;return feedback==='correct'?`<div class="feedback good"><strong>${I('check')} آفرین، درست کشفش کردی!</strong><p>${e(l.explanation)}</p></div>`:`<div class="feedback retry"><strong>هنوز یک قدم مانده؛ دوباره نگاه کن.</strong><p>${e(l.explanation)}</p><p style="margin-top:8px">گزینهٔ درست را انتخاب کن تا این قدم در مسیرت ثبت شود.</p></div>`;}
-function labHTML(type){const head=(t,p)=>`<section class="lab" data-lab="${type}"><h3>${I('spark')} ${t}</h3><p>${p}</p>`;const end='</section>';switch(type){case'numberline':return head('خودت روی محور حرکت کن','عدد شروع و مقدار حرکت را تغییر بده. افزودن منفی یعنی حرکت به چپ.')+`<svg class="lab-svg" viewBox="0 0 500 150" role="img" aria-label="محور اعداد و جمع دو عدد" id="number-svg"></svg><div class="lab-controls"><label>شروع <input type="range" id="num-a" min="-5" max="5" value="-3" aria-label="عدد شروع"><output id="num-a-out">−۳</output></label><label>حرکت <input type="range" id="num-b" min="-5" max="5" value="5" aria-label="مقدار حرکت"><output id="num-b-out">۵</output></label></div><div class="formula" id="number-result" aria-live="polite"></div>`+end;
-case'balance':return head('عدد پنهان را پیدا کن','عدد x را تغییر بده تا دو طرفِ ۲x + ۳ = ۱۱ برابر شوند.')+`<div class="formula" id="balance-result"></div><div class="lab-controls"><label>مقدار x <input type="range" id="balance-x" min="0" max="8" value="1" aria-label="مقدار مجهول"><output id="balance-out"></output></label></div><div class="lab-result" id="balance-feedback" aria-live="polite"></div>`+end;
-case'angle':return head('یک زاویه بساز','بازشدگی زاویه را تغییر بده و مکمل آن را ببین.')+`<svg class="lab-svg" viewBox="0 0 400 190" role="img" aria-label="نمایش زاویه" id="angle-svg"></svg><div class="lab-controls"><label>زاویه <input type="range" id="angle" min="10" max="170" value="65" aria-label="اندازهٔ زاویه"><output id="angle-out"></output></label></div><div class="lab-result" id="angle-result" aria-live="polite"></div>`+end;
-case'volume':return head('اندازه‌های جعبه را عوض کن','نمایش، شماتیک است. محاسبهٔ حجم و مساحت کل دقیقاً با اندازه‌های انتخابی انجام می‌شود.')+`<svg class="lab-svg" viewBox="0 0 400 190" role="img" aria-label="مکعب‌مستطیل" id="volume-svg"></svg><div class="lab-controls">${[['length','طول',4],['width','عرض',3],['height','ارتفاع',2]].map(([id,t,v])=>`<label>${t}<input id="box-${id}" type="range" min="1" max="6" value="${v}" aria-label="${t} جعبه"><output id="box-${id}-out"></output></label>`).join('')}</div><div class="lab-result" id="volume-result" aria-live="polite"></div>`+end;
-case'probability':return head('یک تاس، چند بار آزمایش','هر بار یک عدد تصادفی می‌گیری. تعداد کم آزمایش ممکن است با احتمال نظری تفاوت زیادی داشته باشد.')+`<div class="row between"><div class="formula" id="dice-value">؟</div><button class="btn primary small" data-action="roll">تاس را بنداز</button></div><div class="lab-result" id="dice-result" aria-live="polite">هنوز پرتابی انجام نشده. احتمال نظریِ زوج آمدن: یک‌دوم.</div>`+end;
-case'molecule':return head('یک مولکول آب از نزدیک','این مدل، اتم‌ها و اتصالشان را نشان می‌دهد؛ اندازه‌ها و رنگ‌ها قراردادی‌اند.')+`<svg class="lab-svg" viewBox="0 0 400 190" role="img" aria-label="یک اکسیژن متصل به دو هیدروژن"><path d="m200 70-80 65m80-65 80 65" stroke="#b79bbb" stroke-width="15"/><circle cx="200" cy="70" r="43" fill="#d76491"/><circle cx="120" cy="135" r="29" fill="#b5d7ed"/><circle cx="280" cy="135" r="29" fill="#b5d7ed"/><text x="200" y="78" text-anchor="middle" style="fill:white;font-size:24px">O</text><text x="120" y="142" text-anchor="middle" style="font-size:21px">H</text><text x="280" y="142" text-anchor="middle" style="font-size:21px">H</text></svg><div class="row wrap"><button class="btn secondary small" data-action="molecule" data-value="atoms">تعداد اتم‌ها</button><button class="btn secondary small" data-action="molecule" data-value="elements">تعداد نوع عنصرها</button></div><div class="lab-result" id="molecule-result" aria-live="polite">روی یکی از دو دکمه بزن و تفاوت «اتم» و «نوع عنصر» را ببین.</div>`+end;
-case'water':return head('سفر یک قطره','هر مرحله را انتخاب کن؛ به تغییر حالت و مسیر آب توجه کن.')+`<svg class="lab-svg" viewBox="0 0 400 180" role="img" aria-label="خورشید، ابر، کوه و دریا در چرخه آب"><circle cx="65" cy="42" r="23" fill="#ffd78f"/><path d="m220 150 70-100 80 100" fill="#c9b9dc"/><path d="m263 90 27-40 30 38-16-7-13 10-13-11-15 10" fill="#fff"/><path d="M20 144q25-14 50 0t50 0t50 0t50 0v25H20Z" fill="#9ecde4"/><path d="M172 66c-27 0-30-30-7-36 10-25 42-22 50-2 25-3 39 36 12 38Z" fill="#e4dcf1" stroke="#b2a0c9" stroke-width="2"/><path d="M94 126V67m-8 10 8-10 8 10" stroke="#ce6c97" stroke-width="3" stroke-dasharray="5 5"/><path d="m184 82-8 18m28-18-8 18m28-18-8 18" stroke="#83b5d1" stroke-width="4" stroke-linecap="round"/></svg><div class="row wrap">${['تبخیر','میعان','بارش','نفوذ و رواناب'].map((t,i)=>`<button class="water-step" data-action="water" data-value="${i}">${t}</button>`).join('')}</div><div class="lab-result" id="water-result" aria-live="polite">یک مرحله را انتخاب کن.</div>`+end;
-case'heat':return head('گرما به کدام سمت می‌رود؟','دمای دو جسم در تماس را تغییر بده. این مدل جهت انتقال خالص گرما را نشان می‌دهد.')+`<div class="lab-controls"><label>جسم اول <input type="range" id="heat-a" min="0" max="100" value="70" aria-label="دمای جسم اول"><output id="heat-a-out"></output></label><label>جسم دوم <input type="range" id="heat-b" min="0" max="100" value="20" aria-label="دمای جسم دوم"><output id="heat-b-out"></output></label></div><div class="lab-result" id="heat-result" aria-live="polite"></div>`+end;
-case'cell':return head('با بخش‌های یک یاخته آشنا شو','یک مدل ساده از یاختهٔ جانوری؛ روی نام بخش‌ها بزن.')+`<svg class="lab-svg" viewBox="0 0 400 190" role="img" aria-label="یاختهٔ جانوری شامل غشا، سیتوپلاسم و هسته"><ellipse cx="200" cy="95" rx="137" ry="77" fill="#f6dce9" stroke="#b96d96" stroke-width="7"/><ellipse cx="210" cy="92" rx="42" ry="36" fill="#c7a4e1" stroke="#9170b2" stroke-width="3"/><circle cx="218" cy="93" r="13" fill="#9671b3"/><path d="M115 90c20-25 34 20 14 21-15 1-26-10-14-21Zm155 30c20-25 34 20 14 21-15 1-26-10-14-21Z" fill="#efb487"/><circle cx="161" cy="52" r="5" fill="#c083a5"/><circle cx="168" cy="138" r="4" fill="#c083a5"/><circle cx="271" cy="72" r="4" fill="#c083a5"/></svg><div class="cell-key">${['غشا','سیتوپلاسم','هسته'].map((x,i)=>`<button data-action="cell" data-value="${i}">${x}</button>`).join('')}</div><div class="lab-result" id="cell-result" aria-live="polite">هر بخش نقش خودش را دارد.</div>`+end;
-case'english':return head('کارت‌های یک گفت‌وگو','روی هر عبارت بزن و معنی آن را ببین.')+`<div class="cell-key">${["Hello!","What’s your name?","My name is Nilay.","Nice to meet you."].map((x,i)=>`<button lang="en" dir="ltr" data-action="english" data-value="${i}">${x}</button>`).join('')}</div><div class="lab-result" id="english-result" aria-live="polite">یک عبارت را انتخاب کن.</div>`+end;
-case'palette':return head('پالت دفتر خودت را بساز','رنگ دلخواهت را انتخاب کن. این نمایش رنگِ دیجیتال است، نه شبیه‌سازی اختلاط رنگ‌دانه.')+`<div class="palette-row">${[['#f6b5ce','صورتی'],['#d7c1ec','یاسی'],['#b8dec9','سبز نعنایی'],['#f5d79f','زرد'],['#bad8ed','آبی']].map(([col,t])=>`<button class="palette-color" style="background:${col}" data-action="palette" data-value="${col}" aria-label="${t}" aria-pressed="false"></button>`).join('')}</div><div class="color-preview" id="color-preview" style="background:#f6b5ce">یک ایدهٔ تازه برای دفتر من</div>`+end;
-case'timer':return head('همین حالا یک قدم کوچک','یک تمرین مشخص انتخاب کن و زمان تمرکز را شروع کن.')+`<div class="timer-inline">${timerHTML()}</div>`+end;
-default:return '';}}
-let dice={total:0,even:0};
-function initLabs(){const kind=$('[data-lab]')?.dataset.lab;if(kind==='numberline'){const a=Number($('#num-a').value),b=Number($('#num-b').value),sum=a+b;$('#num-a-out').textContent=fa(a);$('#num-b-out').textContent=fa(b);$('#number-result').textContent=`${a} + (${b}) = ${sum}`;$('#number-svg').innerHTML=`<path d="M20 100h460" stroke="#c1adbc" stroke-width="2"/>${Array.from({length:21},(_,i)=>{const n=i-10,x=250+n*21;return `<path d="M${x} 95v10" stroke="#a28b9a"/><text x="${x}" y="130" text-anchor="middle" style="font-size:11px">${n}</text>`;}).join('')}<path d="M${250+a*21} 87Q${250+(a+sum)*10.5} 10 ${250+sum*21} 87" stroke="#b53269" stroke-width="3" fill="none"/><circle cx="${250+a*21}" cy="100" r="6" fill="#a48bc5"/><circle cx="${250+sum*21}" cy="100" r="8" fill="#b53269"/><text x="250" y="25" text-anchor="middle">${b>0?'حرکت به راست':b<0?'حرکت به چپ':'بدون حرکت'}</text>`;}else if(kind==='balance'){const x=Number($('#balance-x').value);$('#balance-out').textContent=fa(x);$('#balance-result').textContent=`2 × ${x} + 3 = ${2*x+3} ${2*x+3===11?'=':'≠'} 11`;$('#balance-feedback').textContent=x===4?'پیداش کردی! x برابر ۴ است و دو طرف ۱۱ هستند.':`سمت چپ ${fa(2*x+3)} است؛ برای برابر شدن با ۱۱، x را ${x<4?'بیشتر':'کمتر'} کن.`;}else if(kind==='angle'){const a=Number($('#angle').value),r=a*Math.PI/180;const x=160+130*Math.cos(r),y=160-130*Math.sin(r);$('#angle-out').textContent=fa(a)+'°';$('#angle-result').textContent=`مکمل این زاویه: ۱۸۰ − ${fa(a)} = ${fa(180-a)} درجه`;$('#angle-svg').innerHTML=`<path d="M25 160h320" stroke="#cbbac7" stroke-width="2"/><path d="M290 160H160L${x} ${y}" stroke="#ae3268" stroke-width="4"/><path d="M202 160A42 42 0 0 0 ${160+42*Math.cos(r)} ${160-42*Math.sin(r)}" stroke="#9e83c0" stroke-width="3" fill="none"/><circle cx="160" cy="160" r="5" fill="#ae3268"/><text x="330" y="148" text-anchor="middle">${fa(a)}°</text>`;}else if(kind==='volume'){const a=Number($('#box-length').value),b=Number($('#box-width').value),c=Number($('#box-height').value);for(const [id,v]of[['length',a],['width',b],['height',c]])$('#box-'+id+'-out').textContent=fa(v);const w=35+a*16,h=25+c*15,d=12+b*6,x=180-w/2,y=160;$('#volume-svg').innerHTML=`<path d="M${x} ${y}v-${h}h${w}v${h}Z" fill="#f2b0cc" stroke="#bb7092" stroke-width="2"/><path d="M${x} ${y-h}l${d} -${d}h${w}l-${d} ${d}Z" fill="#ffe3ee" stroke="#bb7092" stroke-width="2"/><path d="M${x+w} ${y}l${d} -${d}v-${h}l-${d} ${d}Z" fill="#d3b3e7" stroke="#bb7092" stroke-width="2"/><text x="${x+w/2}" y="180" text-anchor="middle">طول ${fa(a)}</text><text x="${x-25}" y="${y-h/2}" text-anchor="middle">${fa(c)}</text><text x="${x+w+d+20}" y="${y-d/2}" text-anchor="middle">${fa(b)}</text>`;$('#volume-result').textContent=`حجم: ${fa(a*b*c)} سانتی‌متر مکعب · مساحت کل: ${fa(2*(a*b+a*c+b*c))} سانتی‌متر مربع`;}else if(kind==='heat'){const a=Number($('#heat-a').value),b=Number($('#heat-b').value);$('#heat-a-out').textContent=fa(a)+'°';$('#heat-b-out').textContent=fa(b)+'°';$('#heat-result').textContent=a===b?'دماها برابرند؛ انتقال خالص گرما بر اثر اختلاف دما نداریم.':a>b?'گرما به‌طور خالص از جسم اولِ گرم‌تر به جسم دومِ سردتر منتقل می‌شود.':'گرما به‌طور خالص از جسم دومِ گرم‌تر به جسم اولِ سردتر منتقل می‌شود.';}}
-function notebook(){const notes=LESSONS.filter(l=>state.notes[l.id]?.trim());const marks=LESSONS.filter(l=>state.bookmarks.includes(l.id));return `<div class="page-heading"><span class="eyebrow">${I('pen')} کلمه‌هایی از خود تو</span><h1>دفترچهٔ کوچک من</h1><p>یادداشت‌ها و درس‌های نشان‌شده، یک‌جا کنار هم. هر یادداشت را می‌توانی از داخل همان جلسه ویرایش کنی.</p></div><div class="section-head"><h2>یادداشت‌ها · ${fa(notes.length)}</h2><a href="#settings" class="text-link">پشتیبان گرفتن ${I('download')}</a></div><div class="notebook-grid">${notes.length?notes.map(l=>`<article class="card note-card"><div class="row between"><h2>${e(l.title)}</h2><a href="#${lessonRoute(l.id)}" class="btn soft small">باز کردن جلسه</a></div><p>${e(state.notes[l.id])}</p></article>`).join(''):`<div class="empty card">${I('notebook')}<h3>اولین صفحه منتظر توست.</h3><p>داخل هر کلاس، به بخش «دفترچه» برو و چیزی که یاد گرفتی بنویس.</p><a href="#subjects" class="btn soft" style="margin-top:18px">انتخاب یک کلاس</a></div>`}</div><div class="section-head"><h2>جلسه‌های نشان‌شده · ${fa(marks.length)}</h2></div><div class="notebook-grid">${marks.map(l=>`<a href="#${lessonRoute(l.id)}" class="card note-card row between"><span>${I('bookmark')} ${e(l.title)}</span><span class="text-link">مرور جلسه</span></a>`).join('')||'<p class="muted">برای نگه‌داشتن یک جلسه، علامت نشان را بالای کلاس بزن.</p>'}</div>`;}
-function progress(){const p=Math.round(state.completed.length/LESSONS.length*100);return `<div class="page-heading"><span class="eyebrow">${I('leaf')} مسیر خودت را ببین</span><h1>هر قدمت حساب می‌شود.</h1><p>کامل شدن هر جلسه یعنی تمرین آن را درست پاسخ داده‌ای. این شاخص، جای ارزشیابی مدرسه را نمی‌گیرد.</p></div>${stats()}<div class="card progress-item"><div class="row between"><h3>پیشرفت در جلسه‌های آماده</h3><strong>${fa(p)}٪</strong></div><div class="progress-track" role="progressbar" aria-label="پیشرفت کل" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div><p class="muted tiny" style="margin-top:10px">${fa(state.completed.length)} جلسه از ${fa(LESSONS.length)} جلسهٔ آموزشی این نسخه</p></div><div class="progress-list">${COURSES.map(c=>{const n=c.lessons.filter(l=>state.completed.includes(l.id)).length;return `<a href="#course/${c.id}/1" class="card progress-item"><div class="row between"><div class="row"><span class="icon-wrap ${c.color}">${I(c.icon)}</span><h3>${fa(c.id)}. ${e(c.title)}</h3></div><small class="muted">${fa(n)} از ${fa(c.lessons.length)} جلسه</small></div><div class="progress-track"><span style="width:${n/c.lessons.length*100}%"></span></div></a>`;}).join('')}</div>`;}
-function settings(){return `<div class="page-heading"><span class="eyebrow">${I('settings')} به سلیقهٔ خودت</span><h1>این گوشه را مال خودت کن.</h1><p>نام، رنگ و نسخهٔ پشتیبانِ مسیر یادگیری‌ات.</p></div><div class="settings-grid"><section class="card settings-card"><h2>دوست داری چه صدایت کنیم؟</h2><label for="display-name">نام نمایشی</label><input class="text-input" id="display-name" maxlength="30" value="${e(state.name)}" autocomplete="off"><button class="btn primary small" style="margin-top:15px" data-action="save-name">ذخیرهٔ نام</button><p class="tiny" style="margin-top:12px">این نام فقط روی همین دستگاه نگه داشته می‌شود.</p></section><section class="card settings-card"><h2>رنگ حال خوب تو</h2><p>صورتی، یاسی یا نعنایی؛ هر سه آماده‌اند.</p><div class="swatches">${[['rose','صورتی','#f4b4ce'],['lavender','یاسی','#cdb4e9'],['mint','نعنایی','#b4d9c5']].map(([v,t,col])=>`<button class="swatch" style="background:${col}" aria-label="تم ${t}" aria-pressed="${state.theme===v}" data-action="theme" data-value="${v}">${state.theme===v?I('check'):''}</button>`).join('')}</div></section><section class="card settings-card"><h2>پیشرفتت را همراهت ببر.</h2><p>یادداشت‌ها، جواب‌ها و جلسه‌های کامل‌شده را در یک فایل ذخیره کن. برای جابه‌جایی به گوشی یا مرورگر دیگر، همان فایل را آنجا وارد کن.</p><button class="btn primary" data-action="export">${I('download')} گرفتن نسخهٔ پشتیبان</button><p class="tiny" style="margin-top:14px">پاک کردن داده‌های مرورگر می‌تواند ذخیرهٔ محلی را پاک کند؛ فایل پشتیبان را نگه دار.</p></section><section class="card settings-card"><h2>برگرداندن نسخهٔ پشتیبان</h2><p>فایل JSON خروجی همین سایت را انتخاب کن. پیش از افزودن، خلاصهٔ آن نمایش داده می‌شود؛ یادداشت فعلیِ متفاوت، حفظ می‌شود.</p><label class="btn secondary" for="backup-file" style="display:inline-flex;cursor:pointer">${I('upload')} انتخاب فایل پشتیبان</label><input type="file" id="backup-file" accept=".json,application/json" hidden><div id="backup-preview" aria-live="polite"></div></section><section class="card settings-card"><h2>دربارهٔ این کلاس‌ها</h2><p>۱۷ کتاب، ۱۵۰ عنوان در فهرست و ۵۸ جلسهٔ همراه کتاب. متن‌ها و مثال‌ها برای این فضای آموزشی نوشته شده‌اند و بازنشر کامل کتاب‌ها نیستند.</p><p>دو نسخهٔ دینی، دو نسخهٔ کار و فناوری و ضمیمه‌ها با برچسب جدا مشخص شده‌اند. برای تکلیف مدرسه، نسخه‌ای را دنبال کن که معلم تعیین کرده است.</p><a href="#welcome" class="btn soft small">دیدن صفحهٔ خوش‌آمد</a></section><section class="card settings-card"><h2>آرامشِ یک مکث کوتاه</h2><img class="breathing-flower" src="./assets/favicon.svg" alt="یک گل صورتی آرام" width="90" height="90"><p>هر وقت خسته شدی، از صفحه فاصله بگیر. ادامهٔ درس برای بعد هم اینجاست.</p></section></div>`;}
-function timeLeft(){return state.timer.running?Math.max(0,Math.ceil((state.timer.end-Date.now())/1000)):state.timer.remaining;}
-function timeText(){const n=timeLeft();return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-function render(){document.body.dataset.theme=state.theme;let route=current();if(route!=='welcome'){state.entered=true;save();}let body=route==='home'?home():route==='subjects'?catalog():route==='notebook'?notebook():route==='progress'?progress():route==='settings'?settings():route.startsWith('course/')?classroom():home();$('#app').innerHTML=route==='welcome'?welcome():shell(body);document.title=route.startsWith('course/')&&parts().c?`${parts().c.title} | کلاس نیلای`:'نیلای | دنیای یادگیری من';initLabs();}
-function switchTab(v){if(!['learn','practice','notes'].includes(v))return;activeTab=v;const {l}=parts();if(!l)return;render();$('#tab-'+v)?.focus({preventScroll:true});}
-function localDay(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-function exportBackup(){const b=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download='nilay-progress-'+localDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('فایل پشتیبان آمادهٔ دانلود شد.');}
-function mergeBackup(){if(!backup)return;state.completed=[...new Set([...state.completed,...backup.completed])];state.bookmarks=[...new Set([...state.bookmarks,...backup.bookmarks])];state.visits=[...new Set([...state.visits,...backup.visits])];for(const l of LESSONS){const text=backup.notes[l.id];if(text){if(!state.notes[l.id])state.notes[l.id]=text;else if(state.notes[l.id]!==text&&!state.notes[l.id].includes(text))state.notes[l.id]=(state.notes[l.id]+'\n\n— یادداشت نسخهٔ پشتیبان —\n'+text).slice(0,15000);}const a=backup.answers[l.id];if(a&&(!state.answers[l.id]||a.solved&&!state.answers[l.id].solved))state.answers[l.id]=a;}save();backup=null;render();toast('پیشرفت و یادداشت‌های پشتیبان اضافه شدند.');}
-document.addEventListener('click',ev=>{if(ev.target.closest('.skip-link')){ev.preventDefault();$('#main')?.focus();return;}const b=ev.target.closest('[data-action]');if(!b)return;const {action,value}=b.dataset;const {l}=parts();switch(action){case'enter':state.entered=true;save();navigate('home');break;case'filter':filter=value;render();break;case'tab':switchTab(value);break;case'bookmark':if(!l)break;state.bookmarks=state.bookmarks.includes(l.id)?state.bookmarks.filter(x=>x!==l.id):[...state.bookmarks,l.id];save();render();toast(state.bookmarks.includes(l.id)?'جلسه در دفترچه نشان شد.':'نشان جلسه برداشته شد.');break;case'choice':choice=Number(value);feedback=null;$('#lesson-panel').innerHTML=quizHTML(l);break;case'check':if(!l||choice===null)break;const correct=choice===l.correct;const old=state.answers[l.id];state.answers[l.id]={selected:choice,solved:correct||!!old?.solved,attempts:(old?.attempts||0)+1};feedback=correct?'correct':'wrong';if(correct){if(!state.completed.includes(l.id))state.completed.push(l.id);const day=localDay();if(!state.visits.includes(day))state.visits.push(day);}save();render();break;case'hint':feedback='hint';$('#feedback').innerHTML=feedbackHTML(l);break;case'theme':state.theme=value;save();render();break;case'save-name':state.name=$('#display-name').value.trim().slice(0,30)||'نیلای';save();render();toast('نامت ذخیره شد.');break;case'export':exportBackup();break;case'import-confirm':mergeBackup();break;case'import-cancel':backup=null;$('#backup-preview').innerHTML='';break;case'timer-toggle':if(state.timer.running){state.timer.remaining=timeLeft();state.timer.running=false;}else{if(state.timer.remaining<=0)state.timer.remaining=state.timer.duration||900;state.timer.end=Date.now()+state.timer.remaining*1000;state.timer.running=true;}save();render();break;case'timer-reset':state.timer={remaining:state.timer.duration||900,duration:state.timer.duration||900,running:false,end:0};save();render();break;case'roll':const arr=new Uint32Array(1);crypto.getRandomValues(arr);const roll=arr[0]%6+1;dice.total++;dice.even+=roll%2===0?1:0;$('#dice-value').textContent=fa(roll);$('#dice-result').textContent=`${fa(dice.total)} پرتاب · ${fa(dice.even)} نتیجهٔ زوج · فراوانی نسبی زوج: ${fa(Math.round(dice.even/dice.total*100))}٪. احتمال نظری همچنان ۵۰٪ است.`;break;case'molecule':$('#molecule-result').textContent=value==='atoms'?'سه اتم: دو هیدروژن و یک اکسیژن.':'دو نوع عنصر: هیدروژن و اکسیژن.';break;case'water':document.querySelectorAll('.water-step').forEach(x=>x.classList.toggle('active',x===b));$('#water-result').textContent=['تبخیر: بخشی از آب مایع به بخار تبدیل و وارد هوا می‌شود.','میعان: بخار آب به قطره‌های ریز مایع تبدیل می‌شود؛ این قطره‌ها در تشکیل ابر نقش دارند.','بارش: قطره‌ها یا بلورهای یخِ کافی بزرگ‌شده از ابر به زمین می‌رسند.','بخشی از آب در زمین نفوذ می‌کند و بخشی روی سطح زمین جاری می‌شود.'][Number(value)];break;case'cell':document.querySelectorAll('.cell-key button').forEach(x=>x.classList.toggle('active',x===b));$('#cell-result').textContent=['غشا: مرز یاخته و تنظیم‌کنندهٔ ورود و خروج مواد.','سیتوپلاسم: محیط درون یاخته که بسیاری از فرایندها در آن انجام می‌شوند.','هسته: در یاختهٔ جانوریِ معمول، بخش مهمی از مادهٔ وراثتی را در خود دارد.'][Number(value)];break;case'english':$('#english-result').textContent=['سلام!','اسم تو چیست؟','اسم من نیلای است.','از آشنایی با تو خوشحالم.'][Number(value)];break;case'palette':$('#color-preview').style.background=value;document.querySelectorAll('.palette-color').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));break;}});
-document.addEventListener('input',ev=>{if(ev.target.id==='search'){search=ev.target.value;$('#course-results').innerHTML=filteredCards();}if(ev.target.dataset.note){state.notes[ev.target.dataset.note]=ev.target.value;const ok=save();$('#save-status').textContent=ok?'ذخیره شد روی همین دستگاه':'ذخیره نشد؛ نسخهٔ پشتیبان بگیر';}if(ev.target.type==='range')initLabs();});
-document.addEventListener('change',async ev=>{if(ev.target.id==='timer-minutes'){state.timer={remaining:Number(ev.target.value)*60,duration:Number(ev.target.value)*60,running:false,end:0};save();$('#timer-display').textContent=timeText();}if(ev.target.id==='backup-file'){const f=ev.target.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error('فایل باید کوچک‌تر از ۲ مگابایت باشد.');backup=validate(JSON.parse(await f.text()));$('#backup-preview').innerHTML=`<div class="backup-preview"><strong>فایل خوانده شد.</strong><p>${fa(backup.completed.length)} جلسه و ${fa(Object.keys(backup.notes).length)} یادداشت</p><div class="row wrap"><button class="btn primary small" data-action="import-confirm">افزودن این پشتیبان</button><button class="btn secondary small" data-action="import-cancel">انصراف</button></div></div>`;}catch(err){backup=null;$('#backup-preview').textContent='فایل معتبر نیست. فقط خروجی پشتیبان همین سایت را انتخاب کن. '+err.message;}ev.target.value='';}});
-document.addEventListener('keydown',ev=>{if(ev.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(ev.key)){ev.preventDefault();const tabs=['learn','practice','notes'];const i=tabs.indexOf(activeTab);switchTab(ev.key==='Home'?'learn':ev.key==='End'?'notes':tabs[(i+(ev.key==='ArrowLeft'?1:2))%3]);}});
-window.addEventListener('hashchange',()=>{activeTab='learn';choice=null;feedback=null;dice={total:0,even:0};render();window.scrollTo({top:0,behavior:'instant'});});
-setInterval(()=>{if(!state.timer.running)return;const n=timeLeft();if(n<=0){state.timer.running=false;state.timer.remaining=0;save();toast('زمان تمرکز تمام شد؛ وقت یک مکث کوتاه است.');const btn=$('#timer-toggle');if(btn)btn.textContent='شروع تمرکز';const s=$('#timer-minutes');if(s)s.disabled=false;}const d=$('#timer-display');if(d)d.textContent=timeText();},1000);
-render();
+/* Nilay's study site. Plain JS, no build step.
+   data/index.js  -> window.NILAY_INDEX : course list with lesson titles
+   data/cN.js     -> window.NILAY_FULL[N] : full lessons, loaded only when needed
+   Progress lives only in this browser (localStorage key nilay.study.v2). */
+
+const COURSES = window.NILAY_INDEX;
+const FULL = (window.NILAY_FULL = window.NILAY_FULL || {});
+const META = new Map(COURSES.flatMap(c => c.lessons.map(l => [l.id, { ...l, c }])));
+const TOTAL_EX = COURSES.reduce((n, c) => n + c.lessons.reduce((m, l) => m + l.n, 0), 0);
+const KEY = 'nilay.study.v2', OLD_KEY = 'nilay.study.v1';
+const LEVELS = ['آسان', 'متوسط', 'چالش'];
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const fa = n => Number(n).toLocaleString('fa-IR', { useGrouping: false });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const I = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name] || iconPaths.book}</svg>`;
+const courseOf = id => COURSES.find(c => c.id === Number(String(id).split('-')[0]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- state ---------- */
+const blank = () => ({ v: 2, name: 'نیلای', theme: 'auto', calm: false, ans: {}, wrong: {}, notes: {}, marks: [], days: {}, last: null });
+let state = blank(), storageOK = true;
+
+function clean(raw) {
+  const s = blank();
+  if (!raw || typeof raw !== 'object') throw Error('bad');
+  if (typeof raw.name === 'string' && raw.name.trim()) s.name = raw.name.trim().slice(0, 24);
+  if (['auto', 'light', 'dark'].includes(raw.theme)) s.theme = raw.theme;
+  s.calm = raw.calm === true;
+  for (const [k, v] of Object.entries(raw.notes || {})) if (META.has(k) && typeof v === 'string' && v) s.notes[k] = v.slice(0, 20000);
+  for (const [lid, qs] of Object.entries(raw.ans || {})) {
+    const m = META.get(lid); if (!m || typeof qs !== 'object') continue;
+    for (const [q, n] of Object.entries(qs || {})) if (/^q\d$/.test(q) && Number(q.slice(1)) <= m.n && Number.isFinite(n)) (s.ans[lid] ??= {})[q] = Math.max(1, Math.min(99, n | 0));
+  }
+  for (const [k, n] of Object.entries(raw.wrong || {})) { const [lid, q] = k.split('/'); if (META.has(lid) && /^q\d$/.test(q || '')) s.wrong[k] = Math.max(1, Math.min(99, n | 0)); }
+  const marks = Array.isArray(raw.marks) ? raw.marks : Array.isArray(raw.bookmarks) ? raw.bookmarks : [];
+  s.marks = [...new Set(marks.filter(x => META.has(x)))];
+  for (const [d, n] of Object.entries(raw.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(d)) s.days[d] = Math.max(0, Math.min(999, n | 0));
+  if (META.has(raw.last)) s.last = raw.last;
+  return s;
+}
+try {
+  const now = localStorage.getItem(KEY), old = localStorage.getItem(OLD_KEY);
+  if (now) state = clean(JSON.parse(now));
+  else if (old) { const o = JSON.parse(old); state = clean({ name: o.name, notes: o.notes, bookmarks: o.bookmarks }); }
+} catch { storageOK = false; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); storageOK = true; } catch { storageOK = false; } return storageOK; }
+
+const solvedIn = lid => Object.keys(state.ans[lid] || {}).length;
+const isDone = lid => solvedIn(lid) >= META.get(lid).n;
+const courseStats = c => { const n = c.lessons.reduce((a, l) => a + l.n, 0), s = c.lessons.reduce((a, l) => a + solvedIn(l.id), 0); return { n, s, p: n ? s / n : 0, done: c.lessons.filter(l => isDone(l.id)).length }; };
+const totals = () => { let s = 0, d = 0; for (const c of COURSES) { const t = courseStats(c); s += t.s; d += t.done; } return { s, d, p: s / TOTAL_EX }; };
+const nextIn = c => c.lessons.find(l => !isDone(l.id)) || c.lessons[0];
+const after = m => { const a = m.c.lessons, i = a.findIndex(l => l.id === m.id); return a.slice(i).find(l => !isDone(l.id)) || nextIn(m.c); };
+function streak() { let n = 0; const d = new Date(); const k = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; if (!state.days[k(d)]) d.setDate(d.getDate() - 1); while (state.days[k(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+const pct = p => fa(p > 0 && p < .01 ? 1 : Math.floor(p * 100)) + '٪';
+
+/* ---------- text: keep maths and English in the right direction ---------- */
+const DIG = '0-9۰-۹', SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ';
+const OP = /[=×÷≠≤≥≈≅↔→/^√+\-−<>،,]/, EDGE = /[\s.:|=×÷≠≤≥≈≅↔→/^<>+\-−]/;
+const RUN = new RegExp(`[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
+const SIGN = new RegExp(`^[+\\-−][${DIG}A-Za-z(]`);
+const ltr = t => `<bdi class="m${t.length < 26 ? ' nb' : ''}" dir="ltr">${esc(t)}</bdi>`;
+function mathRun(run) {
+  if (!OP.test(run) || !new RegExp(`[${DIG}A-Za-z□]`).test(run) || /[A-Za-z]{4}/.test(run)) return esc(run);
+  // a full stop or colon followed by a space ends one formula and starts the next
+  for (let i = 1; i < run.length - 1; i++) if ((run[i] === '.' || run[i] === ':') && /\s/.test(run[i + 1]) && !/[.\s]/.test(run[i - 1])) return mathRun(run.slice(0, i)) + run[i] + mathRun(run.slice(i + 1));
+  let a = 0, b = run.length;
+  const trim = () => { while (b > a && EDGE.test(run[b - 1])) b--; while (a < b && EDGE.test(run[a]) && !SIGN.test(run.slice(a))) a++; };
+  trim();
+  for (let g = 0; g < 6; g++) {
+    const st = []; let bad = -1;
+    for (let i = a; i < b && bad < 0; i++) { if ('(['.includes(run[i])) st.push(i); else if (')]'.includes(run[i])) { if (st.length) st.pop(); else bad = i; } }
+    if (bad < 0 && !st.length) break;
+    if (bad >= 0) { if (bad < b - 1) a = bad + 1; else b = bad; } else if (st[0] > a) b = st[0]; else a = st[0] + 1;
+    trim();
+  }
+  const core = run.slice(a, b);
+  return OP.test(core) ? esc(run.slice(0, a)) + ltr(core) + esc(run.slice(b)) : esc(run);
+}
+function isolate(s) {
+  if (/[\u2066\u2067\u200e]/.test(s)) return s.split(/(\u2066[^\u2069]*\u2069)/).map(t => t.charCodeAt(0) === 0x2066 ? esc(t) : mathIn(t)).join('');
+  if (!/[\u0600-\u06ef\u06fa-\u06ff]/.test(s) && /[A-Za-z]/.test(s)) return `<bdi dir="ltr" class="en">${esc(s)}</bdi>`;
+  return mathIn(s);
+}
+function mathIn(s) {
+  let out = '', last = 0;
+  for (const m of s.matchAll(RUN)) { out += esc(s.slice(last, m.index)) + mathRun(m[0]); last = m.index + m[0].length; }
+  return out + esc(s.slice(last));
+}
+let speakable = false, code = false;
+function rich(s) {
+  let h = isolate(String(s ?? ''));
+  h = h.replace(/\u2066([^\u2069]*)\u2069/g, (_, t) => speakable && /[A-Za-z]{2}/.test(t)
+    ? `<bdi dir="ltr" lang="en" class="en" data-act="say" title="گوش بده">${t}</bdi>` : `<bdi dir="ltr" class="${code ? 'code' : 'en'}">${t}</bdi>`);
+  return h;
+}
+const voice = lid => { const c = courseOf(lid).id; speakable = c === 7 || c === 8; code = c === 17; };
+const plain = s => String(s ?? '').replace(/[\u2066-\u2069]/g, '');
+
+/* answers: Persian digits, harakat, ZWNJ, hamza forms, spaces and final punctuation are ignored */
+function norm(s) {
+  s = String(s).normalize('NFC').trim().toLowerCase();
+  s = s.replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632);
+  s = s.replace(/[\u200b-\u200f\u2060-\u2069\u061c\ufeff]/g, '').replace(/[\u064b-\u065f\u0670\u0640]/g, '');
+  s = s.replace(/[يىئ]/g, 'ی').replace(/ك/g, 'ک').replace(/[أإٱ]/g, 'ا').replace(/ؤ/g, 'و').replace(/ۀ/g, 'ه');
+  s = s.replace(/[−–—]/g, '-').replace(/٫/g, '.').replace(/(\d)[٬,](?=\d{3}(\D|$))/g, '$1').replace(/[’‘`]/g, "'").replace(/[×*]/g, '×');
+  s = s.replace(/\s*([+\-×÷/=:^(),])\s*/g, '$1').replace(/\s+/g, ' ');
+  return s.replace(/^[«"'(\s]+(?=[^\d(]*$)|[\s.،,!؟?؛»"']+$/g, '').replace(/^\+(?=\d)/, '');
+}
+const isRight = (q, v) => q.type === 'choice' ? v === q.correct : (n => !!n && q.answers.some(a => { const t = norm(a); return t === n || t.replace(/ /g, '') === n.replace(/ /g, ''); }))(norm(v));
+
+/* ---------- little moon (ماهک): Nilay's name holds «ay», moon ---------- */
+function moon(mood = 'happy', cls = '') {
+  const eyes = {
+    happy: '<g class="blink"><circle cx="78" cy="104" r="7"/><circle cx="122" cy="104" r="7"/><circle cx="80.5" cy="101" r="2.4" fill="#fff"/><circle cx="124.500" cy="101" r="2.400" fill="#fff"/></g>',
+    cheer: '<path d="M69 106q9-12 18 0M113 106q9-12 18 0" class="ln"/>',
+    think: '<g class="blink"><circle cx="80" cy="101" r="7"/><circle cx="124" cy="101" r="7"/><circle cx="83" cy="97.500" r="2.400" fill="#fff"/><circle cx="127" cy="97.500" r="2.400" fill="#fff"/></g>',
+    sad: '<circle cx="78" cy="106" r="6.500"/><circle cx="122" cy="106" r="6.500"/><path d="M68 95l14-4M132 95l-14-4" class="ln"/>',
+    sleep: '<path d="M69 104q9 8 18 0M113 104q9 8 18 0" class="ln"/>'
+  }[mood];
+  const mouth = {
+    happy: '<path d="M90 118q10 10 20 0" class="ln"/>',
+    cheer: '<path d="M87 116h26q-2 17-13 17t-13-17Z" fill="#b02a63"/><path d="M93 128q7-5 14 0-3 5-7 5t-7-5Z" fill="#ff9cc0"/>',
+    think: '<path d="M93 119q6 6 13 0" class="ln"/>',
+    sad: '<path d="M91 124q9-8 18 0" class="ln"/>',
+    sleep: '<ellipse cx="100" cy="120" rx="4" ry="5" fill="#b02a63"/>'
+  }[mood];
+  return `<svg class="moon ${mood} ${cls}" viewBox="0 0 200 200" role="img" aria-label="ماهک، دوست درس‌خوان تو">
+<circle class="halo" cx="100" cy="106" r="84" fill="url(#g-halo)"/>
+<g class="body"><path class="arm l" d="M42 124q-18 4-20 20" /><path class="arm r" d="M158 124q18 4 20 20"/>
+<ellipse cx="82" cy="172" rx="13" ry="8" fill="#f2a6c4"/><ellipse cx="118" cy="172" rx="13" ry="8" fill="#f2a6c4"/>
+<circle cx="100" cy="108" r="64" fill="url(#g-moon)"/><path d="M100 172a64 64 0 0 0 56-95 64 64 0 0 1-88 82 64 64 0 0 0 32 13Z" fill="#f3a9cb" opacity=".35"/>
+<circle cx="66" cy="76" r="6" fill="#f6bfd6" opacity=".7"/><circle cx="138" cy="140" r="8" fill="#f1acc9" opacity=".6"/><circle cx="125" cy="66" r="4" fill="#f6bfd6" opacity=".7"/>
+<g fill="#4b2341">${eyes}${mouth}</g><ellipse cx="62" cy="118" rx="10" ry="6" fill="#ff8fb8" opacity=".65"/><ellipse cx="138" cy="118" rx="10" ry="6" fill="#ff8fb8" opacity=".65"/>
+<g class="bow" transform="translate(136 50) rotate(24)"><path d="M0 0C-10-18-34-20-32 0c-2 20 22 18 32 0ZM0 0c10-18 34-20 32 0 2 20-22 18-32 0Z" fill="#ec4d8d"/><path d="M-8 0q-10-6-16-4M8 0q10-6 16-4" stroke="#b92a67" stroke-width="2.500" fill="none" stroke-linecap="round"/><circle r="8" fill="#ff86b4"/></g></g>
+${mood === 'sleep' ? '<g class="zz" fill="#c98bd0" font-weight="800"><text x="160" y="60" font-size="20">z</text><text x="174" y="42" font-size="15">z</text></g>' : ''}</svg>`;
+}
+/* a moon that fills up with progress */
+function phase(p, size = 44, label = '') {
+  p = p > 0 ? Math.max(.07, Math.min(1, p)) : 0; const r = 20, rx = Math.abs(1 - 2 * p) * r;
+  const lit = p <= 0 ? '' : p >= 1 ? `<circle cx="24" cy="24" r="${r}" class="lit"/>` : `<path class="lit" d="M24 4A20 20 0 0 1 24 44A${rx.toFixed(2)} 20 0 0 ${p < .5 ? 0 : 1} 24 4Z"/>`;
+  return `<svg class="phase" viewBox="0 0 48 48" width="${size}" height="${size}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><circle cx="24" cy="24" r="${r}" class="dark"/>${lit}${p >= 1 ? '<path d="m15 25 6 6 12-13" class="tick"/>' : ''}</svg>`;
+}
+const bar = (p, label) => `<div class="bar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><i style="--p:${(p * 100).toFixed(2)}%"><svg viewBox="0 0 24 24" aria-hidden="true">${iconPaths.heart}</svg></i></div>`;
+const bubble = (mood, html, cls = '') => `<div class="say ${cls}">${moon(mood)}<div class="balloon">${html}</div></div>`;
+
+/* ---------- motion ---------- */
+const reduced = () => state.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SHAPES = ['<path d="M20 5c-3-3-7-1-8 2-1-3-5-5-8-2s-1 7 2 10l6 6 6-6c3-3 5-7 2-10Z"/>', '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z"/>', '<path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11Z"/>'];
+const TINTS = ['#f277a8', '#c79cf0', '#ffb48a', '#ffd36b', '#ff9fc6', '#9fd8c4'];
+function sky() {
+  const n = innerWidth < 700 ? 8 : 18; let h = '';
+  for (let i = 0; i < n; i++) { const x = (i * 61.8 + 7) % 100, s = 10 + (i * 7) % 16; h += `<svg viewBox="0 0 24 24" style="left:${x.toFixed(1)}%;width:${s}px;color:${TINTS[i % 6]};--d:${18 + (i * 5) % 17}s;--w:${-((i * 4.3) % 30).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (14 + i % 5 * 9)}px">${SHAPES[i % 3]}</svg>`; }
+  $('#sky').innerHTML = h;
+}
+function burst(el, big = false) {
+  if (reduced() || !el?.getBoundingClientRect) return;
+  const r = el.getBoundingClientRect(), box = document.createElement('div'); box.className = 'burst'; box.setAttribute('aria-hidden', 'true');
+  const n = big ? 46 : 20, cx = big ? innerWidth / 2 : r.left + r.width / 2, cy = big ? innerHeight * .35 : r.top + Math.min(r.height / 2, 60);
+  for (let i = 0; i < n; i++) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.setAttribute('viewBox', '0 0 24 24'); p.innerHTML = SHAPES[i % 3];
+    const s = 9 + Math.random() * 14; p.style.cssText = `left:${cx}px;top:${cy}px;width:${s}px;height:${s}px;color:${TINTS[i % 6]}`; box.append(p);
+    const a = Math.PI * 2 * i / n + Math.random() * .5, d = (big ? 170 : 70) + Math.random() * (big ? 260 : 90), dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    p.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(1) rotate(${Math.random() * 220 - 110}deg)`, opacity: 1, offset: .55, easing: 'ease-in' }, { transform: `translate(${dx * 1.1}px,${dy + 130}px) scale(.7) rotate(${Math.random() * 400 - 200}deg)`, opacity: 0 }], { duration: (big ? 1900 : 1150) + Math.random() * 400, easing: 'cubic-bezier(.15,.8,.35,1)', fill: 'forwards' });
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 2500);
+}
+let toastT; function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3000); }
+function applyTheme() { const d = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; document.documentElement.classList.toggle('calm', state.calm); $('meta[name=theme-color]').content = d ? '#24142c' : '#ffeef5'; }
+
+/* ---------- loading course files ---------- */
+const loading = {};
+function loadCourse(id) {
+  if (FULL[id]) return Promise.resolve(FULL[id]);
+  return loading[id] ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = `./data/c${id}.js?v=${window.NILAY_V}`; s.onload = () => FULL[id] ? ok(FULL[id]) : no(Error('empty')); s.onerror = () => { delete loading[id]; s.remove(); no(Error('network')); }; document.head.append(s); });
+}
+const lessonOf = lid => FULL[courseOf(lid).id]?.lessons.find(l => l.id === lid);
+
+/* ---------- shell ---------- */
+const NAV = [['home', 'خانه', 'home'], ['courses', 'درس‌ها', 'book'], ['practice', 'تمرین', 'spark'], ['review', 'مرور', 'heart'], ['notes', 'دفترچه', 'notebook']];
+function shell(route, body, cls = '') {
+  const w = Object.keys(state.wrong).length;
+  const active = { c: 'courses', l: 'courses' }[route] || route;
+  const link = ([r, t, ic]) => `<a href="#${r}" ${active === r ? 'aria-current="page"' : ''}>${I(ic)}<span>${t}</span>${r === 'review' && w ? `<b class="badge">${fa(Math.min(w, 99))}</b>` : ''}</a>`;
+  return `<header class="top"><a class="brand" href="#home" aria-label="نیلای، خانه">${phase(Math.max(totals().p, .12), 40)}<span>نیلای<small>ماهِ کوچک هفتمی</small></span></a>
+<nav class="links" aria-label="منوی اصلی">${NAV.map(link).join('')}</nav>
+<div class="tools"><button class="round" data-act="theme" aria-label="روشن یا تاریک">${document.documentElement.dataset.theme === 'dark' ? '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>' : '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 1 1 10 3a7 7 0 0 0 10 11Z"/></svg>'}</button><a class="round" href="#settings" aria-label="تنظیمات">${I('settings')}</a></div></header>
+${storageOK ? '' : '<p class="warn" role="alert">این مرورگر اجازهٔ ذخیره نمی‌دهد؛ پیشرفتت بعد از بستن صفحه پاک می‌شود.</p>'}
+<main id="main" class="page ${cls}" tabindex="-1">${body}</main>
+<footer class="foot">ساخته‌شده با عشق برای نیلای <svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[0]}</svg></footer>
+<nav class="dock" aria-label="منوی پایین">${NAV.map(link).join('')}</nav>`;
+}
+
+/* ---------- home ---------- */
+function greeting() { const h = new Date().getHours(); return h < 5 ? 'شب به‌خیر' : h < 12 ? 'صبح به‌خیر' : h < 17 ? 'ظهر به‌خیر' : h < 20 ? 'عصر به‌خیر' : 'شب به‌خیر'; }
+function courseCard(c, i) {
+  const t = courseStats(c);
+  return `<a class="card course ${c.color}" href="#c/${c.id}" style="--i:${i}"><span class="tile">${I(c.icon)}</span><span class="ct"><strong>${esc(c.title)}</strong><small>${fa(c.lessons.length)} درس · ${fa(t.n)} تمرین</small></span>${phase(t.p, 38, 'پیشرفت ' + pct(t.p))}<span class="cp"><i style="--p:${t.p * 100}%"></i></span></a>`;
+}
+const GROUPS = [['درس‌های اصلی', [1, 2, 3, 4, 5]], ['زبان‌ها', [6, 7, 8]], ['قرآن و دینی', [9, 10, 15]], ['هنر، مهارت و زندگی', [11, 17, 12, 13, 14, 16]]];
+function courseGroups() { let i = 0; return GROUPS.map(([t, ids]) => `<section class="grp"><h2>${t}</h2><div class="grid">${ids.map(id => COURSES.find(c => c.id === id)).filter(Boolean).map(c => courseCard(c, i++)).join('')}</div></section>`).join(''); }
+function week() {
+  const names = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'], d = new Date(), idx = (d.getDay() + 1) % 7; let h = '';
+  for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() - idx + i); const k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, n = state.days[k] || 0; h += `<li class="${n ? 'on' : ''} ${i === idx ? 'now' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[1]}</svg><span>${names[i]}</span></li>`; }
+  return `<ul class="week" aria-label="روزهای این هفته">${h}</ul>`;
+}
+function home() {
+  const t = totals(), last = state.last && META.get(state.last), todayN = state.days[today()] || 0, w = Object.keys(state.wrong).length;
+  const go = last ? (isDone(last.id) ? META.get(after(last).id) : last) : META.get('1-10') || META.get(COURSES[0].lessons[0].id);
+  const line = t.s === 0 ? 'هر تمرینی که حل کنی، یک تکه از ماه روشن می‌شود. از هر درسی که دوست داری شروع کن.' : t.p >= 1 ? 'ماهت کاملِ کامل شد! تو فوق‌العاده‌ای.' : `تا الان ${fa(t.s)} تمرین حل کرده‌ای و ${pct(t.p)} ماهت روشن شده.`;
+  return `<section class="hero"><div class="scene" aria-hidden="true"><svg class="cloud a" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg><svg class="cloud b" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg><svg class="cloud c" viewBox="0 0 200 80"><path d="M30 70a24 24 0 0 1 2-48 38 38 0 0 1 70-8 30 30 0 0 1 50 14 21 21 0 0 1 14 42Z"/></svg>${[...Array(9)].map((_, i) => `<svg class="tw" viewBox="0 0 24 24" style="left:${(i * 41 + 6) % 96}%;top:${(i * 29 + 8) % 62}%;--w:${(i * .7).toFixed(1)}s;width:${9 + i % 4 * 5}px">${SHAPES[2]}</svg>`).join('')}</div>
+<div class="htext"><h1>${greeting()}، ${esc(state.name)}!</h1><p>${line}</p>
+<div class="acts"><a class="btn big" href="#l/${go.id}">${last ? 'ادامه بده' : 'شروع کنیم'}<small>${esc(go.c.title)}: ${esc(go.title)}</small></a><button class="btn soft" data-act="quick">${I('spark')} ۵ تمرین سریع</button></div></div>
+<button class="pet" data-act="pet" aria-label="ماهک را نوازش کن">${moon(todayN >= 5 ? 'cheer' : new Date().getHours() >= 23 || new Date().getHours() < 5 ? 'sleep' : 'happy', 'xl')}</button></section>
+<section class="today"><div class="panel full"><div class="ph">${phase(t.p, 64, 'پیشرفت کل')}</div><div><h2>ماهِ من</h2>${bar(t.p, 'پیشرفت کل')}<p>${fa(t.d)} درس کامل از ${fa(META.size)} درس · ${fa(t.s)} تمرین از ${fa(TOTAL_EX)}</p></div></div>
+<div class="panel"><div><h2>این هفته</h2>${week()}<p>${todayN ? `امروز ${fa(todayN)} تمرین حل کردی.` : 'امروز هنوز ستاره‌ای روشن نشده.'}${streak() > 1 ? ` ${fa(streak())} روز پشت‌سرهم!` : ''}</p></div></div>
+<a class="panel link" href="#review"><div><h2>${w ? `${fa(w)} تمرین برای مرور` : 'چیزی برای مرور نیست'}</h2><p>${w ? 'اشتباه‌ها را دوباره حل کن تا از این فهرست پاک شوند.' : 'هر تمرینی که اول غلط جواب بدهی، برای مرور اینجا می‌آید.'}</p></div></a></section>
+${courseGroups()}`;
+}
+function coursesPage() {
+  return `<div class="head"><h1>درس‌ها</h1><label class="find">${I('search')}<input id="find" type="search" placeholder="دنبال چه درسی می‌گردی؟ مثلاً کسر، یاخته، فعل" aria-label="جست‌وجو در درس‌ها" autocomplete="off"></label></div><div id="found">${courseGroups()}</div>`;
+}
+function found(q) {
+  const t = norm(q); if (t.length < 2) return courseGroups();
+  const hits = [...META.values()].filter(l => norm(l.title + ' ' + l.chapter + ' ' + l.c.title).includes(t)).slice(0, 60);
+  return hits.length ? `<div class="list">${hits.map(l => lessonRow(l, true)).join('')}</div>` : bubble('think', `<p>با «${esc(q)}» درسی پیدا نکردم. یک کلمهٔ کوتاه‌تر بنویس.</p>`);
+}
+
+/* ---------- course ---------- */
+const lessonRow = (l, showC) => { const m = META.get(l.id), s = solvedIn(l.id); return `<a class="row ${m.c.color} ${isDone(l.id) ? 'done' : ''}" href="#l/${l.id}">${phase(s / m.n, 40, `${fa(s)} از ${fa(m.n)} تمرین`)}<span><strong>${rich(l.title)}</strong><small>${showC ? esc(m.c.title) + ' · ' : ''}${s ? `${fa(s)} از ${fa(m.n)} تمرین` : `${fa(m.n)} تمرین`}</small></span>${state.marks.includes(l.id) ? I('bookmark', 'mk') : ''}${I('chevron', 'go')}</a>`; };
+function coursePage(c, full) {
+  const t = courseStats(c), n = nextIn(c), ch = []; for (const l of c.lessons) { const x = ch.at(-1); x && x[0] === l.chapter ? x[1].push(l) : ch.push([l.chapter, [l]]); }
+  return `<nav class="crumb"><a href="#courses">درس‌ها</a></nav>
+<section class="chead ${c.color}"><span class="tile xl">${I(c.icon)}</span><div><h1>${esc(c.title)}</h1><p>${esc(c.description)}</p>${bar(t.p, 'پیشرفت ' + c.title)}<p class="sm">${fa(t.done)} از ${fa(c.lessons.length)} درس کامل شده</p><div class="acts"><a class="btn" href="#l/${n.id}">${t.s ? 'ادامهٔ درس' : 'اولین درس'}</a><button class="btn soft" data-act="quick" data-c="${c.id}">${I('spark')} تمرین از این کتاب</button></div></div></section>
+<div class="path ${c.color}">${ch.map(([title, ls]) => `<section class="chap"><h2>${rich(title)}</h2><div class="list">${ls.map(l => lessonRow(l)).join('')}</div></section>`).join('')}</div>
+<details class="map"><summary>${I('book')} این درس‌ها کجای کتاب مدرسه‌اند؟</summary><p>«${esc(c.sourceBook)}»؛ شماره‌ها، صفحهٔ چاپ‌شده روی کتاب خودت هستند.</p><div class="scroll"><table><thead><tr><th>بخش کتاب</th><th>صفحه</th><th>درس‌های سایت</th></tr></thead><tbody>${full.units.filter(u => u.lessonIds?.length).map(u => `<tr><td>${rich(u.title)}</td><td>${fa(u.bookPages[0])} تا ${fa(u.bookPages[1])}</td><td>${u.lessonIds.map(i => META.has(i) ? `<a href="#l/${i}">${rich(META.get(i).title)}</a>` : '').join('، ')}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+/* ---------- lesson ---------- */
+const STEPS = [['learn', 'یاد بگیر', 'bulb'], ['example', 'با هم حل کنیم', 'pen'], ['drill', 'تمرین کن', 'star'], ['self', 'خودت را بسنج', 'flower']];
+function visual(v) {
+  if (!v) return '';
+  const it = v.items.map((x, i) => `<li style="--i:${i}">${v.kind === 'flow' || v.kind === 'cycle' ? `<b class="num">${fa(i + 1)}</b>` : ''}<strong>${rich(x.label)}</strong><span>${rich(x.text)}</span></li>`).join('');
+  return `<figure class="vis ${v.kind}"><h3>${rich(v.title)}</h3><ul>${it}</ul>${v.kind === 'cycle' ? '<p class="loop">و دوباره از شمارهٔ ۱</p>' : ''}${v.caption ? `<figcaption>${rich(v.caption)}</figcaption>` : ''}</figure>`;
+}
+function tabLearn(l) {
+  const half = Math.min(2, l.body.length), para = a => a.map(p => `<p>${rich(p)}</p>`).join('');
+  return `${bubble('think', `<p class="hook">${rich(l.hook)}</p>`)}<article class="text">${para(l.body.slice(0, half))}${l.visualSVG ? `<figure class="pic">${l.visualSVG}</figure>` : ''}${para(l.body.slice(half))}</article>${visual(l.visual)}${l.lab ? labHTML(l.lab) : ''}
+<section class="keys"><h3>یادت بماند</h3><ul>${(l.keyPoints || []).map(k => `<li>${rich(k)}</li>`).join('')}</ul></section>
+<section class="trap"><h3>اشتباه رایج</h3><p class="no">${rich(l.misconception.wrong)}</p><p>${rich(l.misconception.why)}</p><p class="yes">${rich(l.misconception.right)}</p></section>`;
+}
+let shown = {};
+function tabExample(l) {
+  return `<p class="lead">اول خودت فکر کن، بعد قدم بعدی را باز کن.</p>${l.workedExamples.map((w, i) => { const k = shown[l.id + i] ?? 1, n = w.steps.length, all = k > n; return `<section class="we" id="we${i}"><h3>${rich(w.title)}</h3><ol>${w.steps.slice(0, k).map(s => `<li>${rich(s)}</li>`).join('')}</ol>${all ? `<p class="ans"><b>جواب</b>${rich(w.answer)}</p>` : `<div class="acts"><button class="btn" data-act="step" data-i="${i}">${k === n ? 'جواب را ببین' : 'قدم بعدی'}</button><button class="btn soft" data-act="stepall" data-i="${i}">همه را نشان بده</button></div>`}</section>`; }).join('')}`;
+}
+function tabDrill(l) {
+  return `<p class="lead">${fa(l.exercises.length)} تمرین، از آسان تا چالش. اگر گیر کردی، راهنما را بزن.</p>${l.exercises.map((q, i) => exHTML('L', l.id, q, i)).join('')}<div id="fin">${isDone(l.id) ? finish(l) : ''}</div>`;
+}
+const around = lid => { const c = courseOf(lid), i = c.lessons.findIndex(l => l.id === lid); return { c, i, prev: c.lessons[i - 1], next: c.lessons[i + 1] }; };
+function finish(l) { const { c, next } = around(l.id); return `<section class="fin ${c.color}">${moon('cheer')}<div><h3>این درس کامل شد!</h3><p>همهٔ تمرین‌های «${rich(l.title)}» را حل کردی.</p>${next ? `<a class="btn" href="#l/${next.id}">درس بعدی: ${rich(next.title)}</a>` : `<a class="btn" href="#c/${c.id}">برگشت به ${esc(c.title)}</a>`}</div></section>`; }
+function tabSelf(l) {
+  return `<section class="self"><h3>روی کاغذ یا با صدای بلند انجام بده</h3><p>${rich(l.task)}</p><label for="note">یادداشت من</label><textarea id="note" data-note="${l.id}" rows="5" dir="auto" placeholder="جواب یا نکته‌هایت را اینجا بنویس؛ خودش ذخیره می‌شود.">${esc(state.notes[l.id] || '')}</textarea><small id="saved" role="status"></small>
+<details class="model"><summary>حالا با جواب نمونه مقایسه کن</summary><p>${rich(l.modelAnswer)}</p></details></section>
+<p class="src">${I('book')} در کتاب مدرسه: «${rich(l.source.unit)}»، صفحهٔ ${fa(l.source.bookPages[0])}${l.source.bookPages[1] !== l.source.bookPages[0] ? ' تا ' + fa(l.source.bookPages[1]) : ''}. تمرین‌های خود کتاب را هم حل کن.</p>`;
+}
+function lessonPage(l, tab) {
+  const { c, i, prev, next } = around(l.id), ti = STEPS.findIndex(s => s[0] === tab);
+  voice(l.id);
+  const marked = state.marks.includes(l.id);
+  const body = [tabLearn, tabExample, tabDrill, tabSelf][ti](l);
+  const fwd = ti < 3 ? `<a class="btn" href="#l/${l.id}/${STEPS[ti + 1][0]}">${STEPS[ti + 1][1]}</a>` : next ? `<a class="btn" href="#l/${next.id}">درس بعدی</a>` : `<a class="btn" href="#c/${c.id}">پایان کتاب</a>`;
+  const back = ti > 0 ? `<a class="btn soft" href="#l/${l.id}/${STEPS[ti - 1][0]}">${STEPS[ti - 1][1]}</a>` : prev ? `<a class="btn soft" href="#l/${prev.id}">درس قبلی</a>` : '<span></span>';
+  return `<div class="lesson ${c.color}"><nav class="crumb"><a href="#courses">درس‌ها</a><a href="#c/${c.id}">${esc(c.title)}</a><span>${rich(l.chapter)}</span></nav>
+<header class="lhead"><div><h1>${rich(l.title)}</h1><p>${rich(l.goal)}</p></div><button class="round ${marked ? 'on' : ''}" data-act="mark" data-id="${l.id}" aria-pressed="${marked}" aria-label="نشان کردن این درس">${I('bookmark')}</button></header>
+<nav class="steps" aria-label="مرحله‌های درس">${STEPS.map(([k, t, ic], j) => `<a href="#l/${l.id}/${k}" ${j === ti ? 'aria-current="step"' : ''}>${I(ic)}<span>${t}</span>${k === 'drill' ? `<small id="cnt">${fa(solvedIn(l.id))}/${fa(l.exercises.length)}</small>` : ''}</a>`).join('')}</nav>
+<div class="tab">${body}</div><div class="nextbar">${back}${fwd}</div></div>`;
+}
+
+/* ---------- exercises ---------- */
+const ES = {}; // live state of each exercise card
+const keyOf = (mode, lid, qid) => `${mode}_${lid}_${qid}`;
+function est(mode, lid, q) {
+  const k = keyOf(mode, lid, q.id);
+  return ES[k] ??= { tries: 0, picked: [], val: '', hint: false, shown: false, solved: mode === 'L' && !!state.ans[lid]?.[q.id] };
+}
+const CHEERS = ['آفرین!', 'درخشیدی!', 'عالی بود!', 'همینه!', 'چه دقتی!', 'ماهی تو!'];
+function exHTML(mode, lid, q, i) {
+  const s = est(mode, lid, q), k = keyOf(mode, lid, q.id), end = s.solved || s.shown;
+  const num = q.type === 'input' && q.answers.some(a => /^[\d۰-۹]+$/.test(a.trim()));
+  const ar = q.type === 'input' ? ['ة', 'أ', 'إ', 'ؤ', 'ئ', 'ى', 'ء'].filter(ch => q.answers.some(a => a.includes(ch))) : [];
+  let mid;
+  if (q.type === 'choice') mid = `<div class="opts">${q.options.map((o, j) => { const cls = end && j === q.correct ? 'right' : s.picked.includes(j) ? 'wrong' : ''; return `<button class="opt ${cls}" data-act="pick" data-k="${k}" data-j="${j}" ${end || s.picked.includes(j) ? 'disabled' : ''}><span class="dot">${cls === 'right' ? '✓' : cls === 'wrong' ? '✕' : fa(j + 1)}</span><span>${rich(o)}</span></button>`; }).join('')}</div>`;
+  else mid = `<form class="inp" data-k="${k}"><input name="v" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" ${num ? 'inputmode="text"' : ''} aria-label="جواب تو" placeholder="جواب را بنویس" value="${esc(end ? (s.solved && s.val) || plain(q.answers[0]) : s.val)}" ${end ? 'disabled' : ''}>${end ? '' : '<button class="btn" type="submit">بررسی</button>'}${!end && ar.length ? `<div class="keysx">${ar.map(ch => `<button type="button" data-act="chr" data-ch="${ch}">${ch}</button>`).join('')}</div>` : ''}</form>`;
+  let fb = '';
+  if (s.solved) fb = `<div class="fb ok" role="status"><b>${s.fresh ? CHEERS[(lid.length + q.id.charCodeAt(1) + s.tries) % CHEERS.length] : 'این را قبلاً حل کرده‌ای.'}</b><p>${rich(q.explanation)}</p></div>`;
+  else if (s.shown) fb = `<div class="fb see" role="status"><b>جواب این است${q.type === 'input' ? `: ${rich(q.answers[0])}` : ''}</b><p>${rich(q.explanation)}</p></div>`;
+  else if (s.tries) fb = `<div class="fb no" role="status"><b>هنوز نه؛ یک بار دیگر نگاه کن.</b><p>${rich(q.hint)}</p></div>`;
+  else if (s.hint) fb = `<div class="fb hint" role="status"><b>راهنما</b><p>${rich(q.hint)}</p></div>`;
+  const acts = end ? (mode === 'L' ? `<button class="lnk" data-act="again" data-k="${k}">دوباره حل می‌کنم</button>` : '') : `${s.hint || s.tries ? '' : `<button class="lnk" data-act="hint" data-k="${k}">${I('bulb')} راهنما می‌خواهم</button>`}${s.tries > 1 ? `<button class="lnk" data-act="show" data-k="${k}">جواب را نشان بده</button>` : ''}`;
+  return `<section class="ex" id="${k}"><div class="exh"><b>${fa(i + 1)}</b><span class="lv lv${LEVELS.indexOf(q.level)}">${q.level}</span></div><h3>${rich(q.prompt)}</h3>${mid}${fb}<div class="exa">${acts}</div></section>`;
+}
+const findQ = k => { const [mode, lid, qid] = k.split('_'); const l = lessonOf(lid); return { mode, lid, l, q: l.exercises.find(x => x.id === qid), i: mode === 'L' ? l.exercises.findIndex(x => x.id === qid) : sess.i }; };
+function redraw(k, anim) {
+  const { mode, lid, l, q, i } = findQ(k); voice(lid);
+  const old = document.getElementById(k); if (!old) return; old.outerHTML = exHTML(mode, lid, q, i);
+  const el = document.getElementById(k); if (anim) el.classList.add(anim);
+  if (mode === 'L') { const c = $('#cnt'); if (c) c.textContent = `${fa(solvedIn(lid))}/${fa(l.exercises.length)}`; } else sessBar();
+  return el;
+}
+function answer(k, v) {
+  const { mode, lid, l, q } = findQ(k), s = est(mode, lid, q), wk = `${lid}/${q.id}`;
+  s.val = typeof v === 'string' ? v : '';
+  if (isRight(q, v)) {
+    const was = isDone(lid), first = s.tries === 0;
+    s.solved = s.fresh = true; state.days[today()] = (state.days[today()] || 0) + 1;
+    (state.ans[lid] ??= {})[q.id] = s.tries + 1;
+    if (mode !== 'L' && first && !s.hint) delete state.wrong[wk]; if (mode !== 'L') delete ES[keyOf('L', lid, q.id)];
+    save(); if (mode !== 'L') sess.ok[sess.i] = first;
+    const el = redraw(k, 'pop'); burst(el?.querySelector('.right, .inp'));
+    if (mode === 'L' && !was && isDone(lid)) { const f = $('#fin'); f.innerHTML = finish(l); setTimeout(() => { burst(f, true); f.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); }, 900); }
+  } else {
+    s.tries++; if (typeof v === 'number') s.picked.push(v);
+    state.wrong[wk] = (state.wrong[wk] || 0) + 1; save(); if (mode !== 'L') sess.ok[sess.i] = false;
+    if (q.type === 'choice' && s.picked.length >= q.options.length - 1) s.shown = true;
+    const el = redraw(k, 'wob'); el?.querySelector('input:not([disabled])')?.focus();
+  }
+}
+
+/* ---------- practice + review sessions ---------- */
+let sess = null; const pick = { c: new Set(), lv: 'all', n: 10 };
+function practicePage() {
+  if (!pick.c.size) pick.c.add(state.last ? courseOf(state.last).id : 1);
+  return `<div class="head"><h1>اتاق تمرین</h1></div>${bubble('happy', '<p>چند کتاب را انتخاب کن تا از همه‌شان قاطی تمرین بسازم.</p>')}
+<section class="set"><h2>از کدام کتاب‌ها؟</h2><div class="chips">${COURSES.map(c => `<button class="chip ${c.color}" data-act="pc" data-c="${c.id}" aria-pressed="${pick.c.has(c.id)}">${I(c.icon)}${esc(c.title)}</button>`).join('')}</div>
+<h2>چقدر سخت؟</h2><div class="chips">${[['all', 'قاطی'], ...LEVELS.map(x => [x, x])].map(([v, t]) => `<button class="chip" data-act="pl" data-v="${v}" aria-pressed="${pick.lv === v}">${t}</button>`).join('')}</div>
+<h2>چند تا؟</h2><div class="chips">${[5, 10, 20].map(n => `<button class="chip" data-act="pn" data-v="${n}" aria-pressed="${pick.n === n}">${fa(n)} تمرین</button>`).join('')}</div><button class="btn big" data-act="start">شروع تمرین</button></section>`;
+}
+async function startPractice(cids, lv, n, title) {
+  await Promise.all(cids.map(loadCourse));
+  let pool = cids.flatMap(id => FULL[id].lessons.flatMap(l => l.exercises.filter(q => lv === 'all' || q.level === lv).map(q => [l.id, q.id])));
+  const fresh = pool.filter(([l, q]) => !state.ans[l]?.[q]), old = pool.filter(([l, q]) => state.ans[l]?.[q]);
+  let items = [...shuffle(fresh), ...shuffle(old)].slice(0, n);
+  if (lv === 'all') items.sort((a, b) => LEVELS.indexOf(lessonOf(a[0]).exercises.find(q => q.id === a[1]).level) - LEVELS.indexOf(lessonOf(b[0]).exercises.find(q => q.id === b[1]).level));
+  begin('P', items, title);
+}
+function begin(mode, items, title) { if (!items.length) return toast('تمرینی پیدا نشد.'); for (const k of Object.keys(ES)) if (!k.startsWith('L_')) delete ES[k]; sess = { mode, items, title, i: 0, ok: [] }; if (location.hash === '#play') render(); else location.hash = 'play'; }
+function sessBar() { const n = sess.items.length, s = est(sess.mode, sess.items[sess.i][0], currentQ()), e = s.solved || s.shown; const b = $('#nx'); if (b) { b.disabled = !e; b.textContent = sess.i + 1 < n ? 'تمرین بعدی' : 'دیدن نتیجه'; } const d = $('#dots'); if (d) d.innerHTML = dots(); }
+const currentQ = () => lessonOf(sess.items[sess.i][0]).exercises.find(q => q.id === sess.items[sess.i][1]);
+const dots = () => sess.items.map((_, j) => `<i class="${sess.ok[j] === true ? 'y' : sess.ok[j] === false ? 'n' : ''} ${j === sess.i ? 'now' : ''}"></i>`).join('');
+function playPage() {
+  if (!sess) return practicePage();
+  const n = sess.items.length;
+  if (sess.i >= n) {
+    const ok = sess.ok.filter(x => x === true).length, p = ok / n;
+    return `<section class="result">${moon(p >= .6 ? 'cheer' : 'happy', 'xl')}<h1>${fa(ok)} از ${fa(n)} در اولین تلاش</h1><p>${p >= .9 ? 'فوق‌العاده! این بخش را خیلی خوب بلدی.' : p >= .6 ? 'خیلی خوب بود. آن چند تای سخت را یک بار دیگر مرور کن.' : 'شروع خوبی بود. درسش را یک بار بخوان و دوباره امتحان کن؛ همین‌طور یاد می‌گیریم.'}</p><div class="dots">${dots()}</div><div class="acts"><button class="btn" data-act="replay">یک دور دیگر</button><a class="btn soft" href="#review">مرور اشتباه‌ها</a><a class="btn soft" href="#home">خانه</a></div></section>`;
+  }
+  const [lid] = sess.items[sess.i], m = META.get(lid), q = currentQ(), s = est(sess.mode, lid, q); voice(lid);
+  return `<div class="play ${m.c.color}"><div class="head"><h1>${esc(sess.title)}</h1><a class="lnk" href="#${sess.mode === 'R' ? 'review' : 'practice'}">پایان</a></div><div class="dots" id="dots">${dots()}</div><p class="from">${esc(m.c.title)} · <a href="#l/${lid}">${rich(m.title)}</a></p>${exHTML(sess.mode, lid, q, sess.i)}<div class="nextbar"><span></span><button class="btn" id="nx" data-act="next" ${s.solved || s.shown ? '' : 'disabled'}>${sess.i + 1 < n ? 'تمرین بعدی' : 'دیدن نتیجه'}</button></div></div>`;
+}
+function reviewPage() {
+  const ks = Object.keys(state.wrong), by = {}; for (const k of ks) (by[k.split('/')[0]] ??= []).push(k);
+  if (!ks.length) return `<div class="head"><h1>مرور اشتباه‌ها</h1></div>${bubble('cheer', '<p>هیچ اشتباهی برای مرور نداری! هر تمرینی که اول غلط جواب بدهی، اینجا می‌آید تا دوباره حلش کنی.</p><a class="btn" href="#practice">برو به اتاق تمرین</a>', 'col')}`;
+  return `<div class="head"><h1>مرور اشتباه‌ها</h1><button class="btn" data-act="rev">مرور ${fa(Math.min(ks.length, 15))} تمرین</button></div>${bubble('happy', '<p>اشتباه‌ها بهترین معلم‌اند. هر کدام را اینجا در اولین تلاش درست حل کنی، از فهرست پاک می‌شود.</p>')}
+<div class="list">${Object.entries(by).map(([lid, a]) => { const m = META.get(lid); return `<div class="row ${m.c.color}"><span class="tile">${I(m.c.icon)}</span><span><strong>${rich(m.title)}</strong><small>${esc(m.c.title)} · ${fa(a.length)} تمرین</small></span><button class="btn soft sm" data-act="rev" data-l="${lid}">حل کن</button></div>`; }).join('')}</div>`;
+}
+async function startReview(lid) {
+  let items = Object.entries(state.wrong).filter(([k]) => !lid || k.startsWith(lid + '/')).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k]) => k.split('/'));
+  await Promise.all([...new Set(items.map(([l]) => courseOf(l).id))].map(loadCourse));
+  items = items.filter(([l, q]) => lessonOf(l)?.exercises.some(x => x.id === q)); begin('R', items, 'مرور اشتباه‌ها');
+}
+
+/* ---------- notebook, settings ---------- */
+function notesPage() {
+  const n = Object.entries(state.notes).filter(([, v]) => v.trim()), mk = state.marks;
+  return `<div class="head"><h1>دفترچهٔ من</h1></div>${!n.length && !mk.length ? bubble('think', '<p>اینجا هنوز خالی است. در هر درس، بخش «خودت را بسنج» جای یادداشت دارد و دکمهٔ نشان، درس را اینجا نگه می‌دارد.</p>') : ''}
+${mk.length ? `<section class="grp"><h2>درس‌های نشان‌شده</h2><div class="list">${mk.map(i => lessonRow(META.get(i), true)).join('')}</div></section>` : ''}
+${n.length ? `<section class="grp"><h2>یادداشت‌ها</h2><div class="notes">${n.map(([i, v]) => `<a class="note ${META.get(i).c.color}" href="#l/${i}/self"><strong>${rich(META.get(i).title)}</strong><p>${esc(v.slice(0, 220))}${v.length > 220 ? '…' : ''}</p></a>`).join('')}</div></section>` : ''}`;
+}
+function settingsPage() {
+  const opt = (a, v, t, on) => `<button class="chip" data-act="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  return `<div class="head"><h1>تنظیمات</h1></div><section class="set"><label for="nm"><h2>صدایت کنم...</h2></label><input id="nm" class="txt" maxlength="24" value="${esc(state.name)}" autocomplete="off">
+<h2>رنگ صفحه</h2><div class="chips">${opt('th', 'auto', 'مثل گوشی', state.theme === 'auto')}${opt('th', 'light', 'روشن', state.theme === 'light')}${opt('th', 'dark', 'تاریک', state.theme === 'dark')}</div>
+<h2>حرکت‌ها</h2><div class="chips">${opt('calm', '0', 'قلب و ستارهٔ متحرک', !state.calm)}${opt('calm', '1', 'آرام و بی‌حرکت', state.calm)}</div>
+<h2>نسخهٔ پشتیبان</h2><p>پیشرفت تو فقط در همین مرورگر است. برای بردن آن به دستگاه دیگر، فایل را ذخیره و آنجا باز کن.</p><div class="acts"><button class="btn soft" data-act="export">${I('download')} ذخیرهٔ فایل</button><label class="btn soft">${I('upload')} باز کردن فایل<input id="imp" type="file" accept="application/json,.json" hidden></label></div>
+<h2>شروع از صفر</h2><details class="model"><summary>پاک کردن همهٔ پیشرفت</summary><p>همهٔ تمرین‌های حل‌شده، یادداشت‌ها و نشان‌ها پاک می‌شوند و برنمی‌گردند.</p><button class="btn danger" data-act="wipe">بله، همه را پاک کن</button></details></section>`;
+}
+
+/* ---------- router ---------- */
+let token = 0, lastRoute = '';
+async function render() {
+  const my = ++token; let h = decodeURIComponent(location.hash.slice(1)) || 'home';
+  let m = h.match(/^course\/(\d+)(?:\/(\d+))?$/); // links of the first version
+  if (m) { const id = `${m[1]}-${m[2] || 1}`; history.replaceState(null, '', '#' + (h = META.has(id) && m[2] ? `l/${id}` : `c/${m[1]}`)); }
+  const [r, a, b] = h.split('/'); let body, cls = '', route = r, title = 'نیلای';
+  speakable = code = false;
+  try {
+    if (r === 'c' || r === 'l') {
+      const c = r === 'c' ? COURSES.find(x => x.id === Number(a)) : META.get(a)?.c;
+      if (!c || (r === 'l' && !META.has(a))) { location.replace('#courses'); return; }
+      if (!FULL[c.id]) paint(route, `<div class="load">${moon('happy')}<p>دارم کتاب «${esc(c.title)}» را می‌آورم...</p></div>`);
+      const full = await loadCourse(c.id); if (my !== token) return;
+      if (r === 'c') { body = coursePage(c, full); title = c.title; }
+      else { const tab = STEPS.some(s => s[0] === b) ? b : 'learn'; state.last = a; save(); body = lessonPage(lessonOf(a), tab); title = META.get(a).title; }
+    } else if (r === 'courses') { body = coursesPage(); title = 'درس‌ها'; }
+    else if (r === 'practice') { body = practicePage(); title = 'تمرین'; }
+    else if (r === 'play') { body = playPage(); route = sess?.mode === 'R' ? 'review' : 'practice'; title = 'تمرین'; }
+    else if (r === 'review') { body = reviewPage(); title = 'مرور'; }
+    else if (r === 'notes') { body = notesPage(); title = 'دفترچه'; }
+    else if (r === 'settings') { body = settingsPage(); title = 'تنظیمات'; }
+    else { body = home(); route = 'home'; }
+  } catch (err) {
+    if (my !== token) return; console.error(err);
+    body = bubble('sad', `<p>این صفحه باز نشد. اینترنت را نگاه کن و دوباره بزن.</p><button class="btn" data-act="retry">دوباره</button>`);
+  }
+  document.title = title === 'نیلای' ? 'نیلای | ماهِ کوچک هفتمی' : `${plain(title)} | نیلای`;
+  const same = r === 'l' && lastRoute.startsWith(`l/${a}`), keep = h === lastRoute, go = () => {
+    paint(route, body, cls);
+    if (r === 'l') initLabs();
+    if (!keep) { if (same) { const s = $('.steps'); if (scrollY > s.offsetTop - 70) scrollTo(0, s.offsetTop - 70); } else scrollTo(0, 0); }
+  };
+  if (document.startViewTransition && !reduced() && !keep && !document.hidden) { const t = document.startViewTransition(go); for (const x of [t.ready, t.finished, t.updateCallbackDone]) x.catch(() => {}); } else go();
+  lastRoute = h;
+}
+function paint(route, body, cls) { $('#app').innerHTML = shell(route, body, cls); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act],[data-action]'); if (!b) return;
+  if (b.dataset.action) return labAction(b.dataset.action, b);
+  const d = b.dataset, keep = () => { lastRoute = decodeURIComponent(location.hash.slice(1)) || 'home'; render(); };
+  switch (d.act) {
+    case 'theme': state.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); keep(); break;
+    case 'th': state.theme = d.v; save(); applyTheme(); keep(); break;
+    case 'calm': state.calm = d.v === '1'; save(); applyTheme(); keep(); break;
+    case 'pet': { const s = b.querySelector('.moon'); b.innerHTML = moon('cheer', 'xl hop'); burst(b); if (s) setTimeout(() => { if (b.isConnected) b.innerHTML = moon('happy', 'xl'); }, 2200); break; }
+    case 'pick': answer(d.k, Number(d.j)); break;
+    case 'hint': { const { mode, lid, q } = findQ(d.k); est(mode, lid, q).hint = true; redraw(d.k); break; }
+    case 'show': { const { mode, lid, q } = findQ(d.k); est(mode, lid, q).shown = true; redraw(d.k); break; }
+    case 'again': { const { mode, lid, q } = findQ(d.k); ES[d.k] = { tries: 0, picked: [], val: '', hint: false, shown: false, solved: false }; est(mode, lid, q); redraw(d.k); break; }
+    case 'chr': { const i = b.closest('form').v, p = i.selectionStart ?? i.value.length; i.setRangeText(d.ch, p, i.selectionEnd ?? p, 'end'); i.focus(); break; }
+    case 'step': case 'stepall': { const lid = location.hash.split('/')[1], l = lessonOf(lid), k = lid + d.i; shown[k] = d.act === 'step' ? (shown[k] ?? 1) + 1 : 99; voice(lid); $('.tab').innerHTML = tabExample(l); $(`#we${d.i} li:last-child`)?.classList.add('rise'); break; }
+    case 'mark': { const on = state.marks.includes(d.id); state.marks = on ? state.marks.filter(x => x !== d.id) : [...state.marks, d.id]; save(); b.classList.toggle('on', !on); b.setAttribute('aria-pressed', !on); if (!on) burst(b); toast(on ? 'نشان برداشته شد.' : 'به دفترچه‌ات اضافه شد.'); break; }
+    case 'say': if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.textContent); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } break;
+    case 'pc': { const c = Number(d.c); pick.c.has(c) ? pick.c.size > 1 && pick.c.delete(c) : pick.c.add(c); b.setAttribute('aria-pressed', pick.c.has(c)); break; }
+    case 'pl': pick.lv = d.v; $$('[data-act=pl]').forEach(x => x.setAttribute('aria-pressed', x === b)); break;
+    case 'pn': pick.n = Number(d.v); $$('[data-act=pn]').forEach(x => x.setAttribute('aria-pressed', x === b)); break;
+    case 'start': case 'quick': case 'rev': case 'replay': b.disabled = true;
+      try {
+        if (d.act === 'start') await startPractice([...pick.c], pick.lv, pick.n, 'تمرین');
+        else if (d.act === 'quick') { const c = Number(d.c) || (state.last ? courseOf(state.last).id : 1); await startPractice([c], 'all', d.c ? 10 : 5, courseOf(c).title); }
+        else if (d.act === 'rev') await startReview(d.l);
+        else if (sess.mode === 'R') Object.keys(state.wrong).length ? await startReview() : (location.hash = 'review');
+        else begin('P', shuffle(sess.items), sess.title);
+      } catch (e) { console.error(e); toast('اینترنت وصل نیست؟ دوباره امتحان کن.'); } finally { b.disabled = false; } break;
+    case 'next': sess.i++; keep(); scrollTo(0, 0); if (sess.i >= sess.items.length && sess.ok.filter(Boolean).length / sess.items.length >= .6) setTimeout(() => burst($('.result'), true), 350); break;
+    case 'retry': keep(); break;
+    case 'export': { const u = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = `nilay-${today()}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); break; }
+    case 'wipe': state = { ...blank(), name: state.name, theme: state.theme, calm: state.calm }; for (const k in ES) delete ES[k]; save(); toast('همه‌چیز از نو شروع شد.'); location.hash = 'home'; break;
+  }
+});
+document.addEventListener('submit', ev => { const f = ev.target.closest('.inp'); if (!f) return; ev.preventDefault(); const v = f.v.value; if (!v.trim()) return f.v.focus(); answer(f.dataset.k, v); });
+let noteT = 0; document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.note) { state.notes[t.dataset.note] = t.value; if (!t.value.trim()) delete state.notes[t.dataset.note]; clearTimeout(noteT); noteT = setTimeout(() => { noteT = 0; const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); }
+  else if (t.id === 'find') $('#found').innerHTML = found(t.value);
+  else if (t.id === 'nm') { state.name = t.value.trim() || 'نیلای'; save(); }
+  else if (t.type === 'range') initLabs();
+});
+document.addEventListener('change', async ev => {
+  if (ev.target.id !== 'imp') return; const f = ev.target.files[0]; if (!f) return;
+  try { if (f.size > 6e6) throw 0; state = clean(JSON.parse(await f.text())); for (const k in ES) delete ES[k]; save(); applyTheme(); toast('پیشرفتت برگشت.'); location.hash = 'home'; } catch { toast('این فایل را نشناختم؛ فایل پشتیبان همین سایت را بده.'); }
+});
+addEventListener('hashchange', render);
+addEventListener('pagehide', () => { if (noteT) save(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'auto') { applyTheme(); } });
+document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('hid', document.hidden));
+applyTheme(); sky(); render();
