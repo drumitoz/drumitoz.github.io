@@ -192,7 +192,7 @@ function shell(route, body, cls = '') {
 <div class="tools"><button class="round" data-act="theme" aria-label="روشن یا تاریک">${document.documentElement.dataset.theme === 'dark' ? '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>' : '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 1 1 10 3a7 7 0 0 0 10 11Z"/></svg>'}</button><a class="round" href="#settings" aria-label="تنظیمات">${I('settings')}</a></div></header>
 ${storageOK ? '' : '<p class="warn" role="alert">این مرورگر اجازهٔ ذخیره نمی‌دهد؛ پیشرفتت بعد از بستن صفحه پاک می‌شود.</p>'}
 <main id="main" class="page ${cls}" tabindex="-1">${body}</main>
-<footer class="foot">ساخته‌شده با عشق برای نیلای <svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[0]}</svg></footer>
+<footer class="foot">هر روز یک قدم کوچک؛ تو از پسش برمی‌آیی، نیلای! <svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[0]}</svg></footer>
 <nav class="dock" aria-label="منوی پایین">${NAV.map(link).join('')}</nav>`;
 }
 
