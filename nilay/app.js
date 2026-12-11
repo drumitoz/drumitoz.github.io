@@ -21,7 +21,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- state ---------- */
-const blank = () => ({ v: 2, name: 'نیلای', theme: 'auto', calm: false, ans: {}, wrong: {}, notes: {}, marks: [], days: {}, last: null });
+const blank = () => ({ v: 2, name: 'نیلای', theme: 'auto', calm: false, ans: {}, wrong: {}, notes: {}, free: [], marks: [], days: {}, last: null });
 let state = blank(), storageOK = true;
 
 function clean(raw) {
@@ -36,6 +36,7 @@ function clean(raw) {
     for (const [q, n] of Object.entries(qs || {})) if (/^q\d$/.test(q) && Number(q.slice(1)) <= m.n && Number.isFinite(n)) (s.ans[lid] ??= {})[q] = Math.max(1, Math.min(99, n | 0));
   }
   for (const [k, n] of Object.entries(raw.wrong || {})) { const [lid, q] = k.split('/'); if (META.has(lid) && /^q\d$/.test(q || '')) s.wrong[k] = Math.max(1, Math.min(99, n | 0)); }
+  if (Array.isArray(raw.free)) s.free = raw.free.filter(x => x && typeof x.t === 'string' && x.t.trim()).slice(0, 500).map(x => ({ id: String(x.id || Date.now() + Math.random()).slice(0, 40), t: x.t.slice(0, 20000), d: Number(x.d) || Date.now() }));
   const marks = Array.isArray(raw.marks) ? raw.marks : Array.isArray(raw.bookmarks) ? raw.bookmarks : [];
   s.marks = [...new Set(marks.filter(x => META.has(x)))];
   for (const [d, n] of Object.entries(raw.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(d)) s.days[d] = Math.max(0, Math.min(999, n | 0));
@@ -376,10 +377,15 @@ async function startReview(lid) {
 
 /* ---------- notebook, settings ---------- */
 function notesPage() {
-  const n = Object.entries(state.notes).filter(([, v]) => v.trim()), mk = state.marks;
-  return `<div class="head"><h1>دفترچهٔ من</h1></div>${!n.length && !mk.length ? bubble('think', '<p>اینجا هنوز خالی است. در هر درس، بخش «خودت را بسنج» جای یادداشت دارد و دکمهٔ نشان، درس را اینجا نگه می‌دارد.</p>') : ''}
+  const n = Object.entries(state.notes).filter(([, v]) => v.trim()), mk = state.marks, fr = state.free;
+  const when = d => { try { return new Date(d).toLocaleDateString('fa-IR', { month: 'long', day: 'numeric' }); } catch { return ''; } };
+  return `<div class="head"><h1>دفترچهٔ من</h1></div>
+<section class="grp freebox"><h2>یادداشت تازه</h2><textarea id="freenew" class="note" rows="4" dir="auto" placeholder="هر چیزی دوست داری اینجا بنویس: یک نکته، یک سؤال، یک برنامه…"></textarea>
+<div class="acts"><button class="btn" data-act="freeadd">ذخیرهٔ یادداشت</button></div></section>
+${fr.length ? `<section class="grp"><h2>یادداشت‌های من</h2><div class="frees">${fr.map(x => `<div class="free card"><small>${esc(when(x.d))}</small><textarea class="note" data-free="${esc(x.id)}" rows="3" dir="auto">${esc(x.t)}</textarea><button class="round sm" data-act="freedel" data-id="${esc(x.id)}" aria-label="پاک کردن این یادداشت">${I('close') || '×'}</button></div>`).join('')}</div><small id="saved" role="status"></small></section>` : ''}
+${!n.length && !mk.length && !fr.length ? bubble('think', '<p>اینجا دفترچهٔ خودت است. بالا هر چیزی خواستی بنویس. یادداشت‌هایی که توی درس‌ها (بخش «خودت را بسنج») می‌نویسی و درس‌هایی که نشان می‌کنی هم همین‌جا می‌آیند.</p>') : ''}
 ${mk.length ? `<section class="grp"><h2>درس‌های نشان‌شده</h2><div class="list">${mk.map(i => lessonRow(META.get(i), true)).join('')}</div></section>` : ''}
-${n.length ? `<section class="grp"><h2>یادداشت‌ها</h2><div class="notes">${n.map(([i, v]) => `<a class="note ${META.get(i).c.color}" href="#l/${i}/self"><strong>${rich(META.get(i).title)}</strong><p>${esc(v.slice(0, 220))}${v.length > 220 ? '…' : ''}</p></a>`).join('')}</div></section>` : ''}`;
+${n.length ? `<section class="grp"><h2>یادداشت‌های درس‌ها</h2><div class="notes">${n.map(([i, v]) => `<a class="note ${META.get(i).c.color}" href="#l/${i}/self"><strong>${rich(META.get(i).title)}</strong><p>${esc(v.slice(0, 220))}${v.length > 220 ? '…' : ''}</p></a>`).join('')}</div></section>` : ''}`;
 }
 function settingsPage() {
   const opt = (a, v, t, on) => `<button class="chip" data-act="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
@@ -444,6 +450,8 @@ document.addEventListener('click', async ev => {
     case 'again': { const { mode, lid, q } = findQ(d.k); ES[d.k] = { tries: 0, picked: [], val: '', hint: false, shown: false, solved: false }; est(mode, lid, q); redraw(d.k); break; }
     case 'chr': { const i = b.closest('form').v, p = i.selectionStart ?? i.value.length; i.setRangeText(d.ch, p, i.selectionEnd ?? p, 'end'); i.focus(); break; }
     case 'step': case 'stepall': { const lid = location.hash.split('/')[1], l = lessonOf(lid), k = lid + d.i; shown[k] = d.act === 'step' ? (shown[k] ?? 1) + 1 : 99; voice(lid); $('.tab').innerHTML = tabExample(l); $(`#we${d.i} li:last-child`)?.classList.add('rise'); break; }
+    case 'freeadd': { const t = $('#freenew'); const v = t && t.value.trim(); if (!v) { toast('اول چیزی بنویس.'); break; } state.free.unshift({ id: String(Date.now()), t: v, d: Date.now() }); toast(save() ? 'یادداشت ذخیره شد.' : 'ذخیره نشد.'); burst(b); keep(); break; }
+    case 'freedel': { if (!confirm('این یادداشت پاک شود؟')) break; state.free = state.free.filter(x => x.id !== d.id); save(); keep(); break; }
     case 'mark': { const on = state.marks.includes(d.id); state.marks = on ? state.marks.filter(x => x !== d.id) : [...state.marks, d.id]; save(); b.classList.toggle('on', !on); b.setAttribute('aria-pressed', !on); if (!on) burst(b); toast(on ? 'نشان برداشته شد.' : 'به دفترچه‌ات اضافه شد.'); break; }
     case 'say': if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.textContent); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } break;
     case 'pc': { const c = Number(d.c); pick.c.has(c) ? pick.c.size > 1 && pick.c.delete(c) : pick.c.add(c); b.setAttribute('aria-pressed', pick.c.has(c)); break; }
@@ -466,7 +474,8 @@ document.addEventListener('click', async ev => {
 document.addEventListener('submit', ev => { const f = ev.target.closest('.inp'); if (!f) return; ev.preventDefault(); const v = f.v.value; if (!v.trim()) return f.v.focus(); answer(f.dataset.k, v); });
 let noteT = 0; document.addEventListener('input', ev => {
   const t = ev.target;
-  if (t.dataset.note) { state.notes[t.dataset.note] = t.value; if (!t.value.trim()) delete state.notes[t.dataset.note]; clearTimeout(noteT); noteT = setTimeout(() => { noteT = 0; const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); }
+  if (t.dataset.free) { const x = state.free.find(y => y.id === t.dataset.free); if (x) { x.t = t.value; clearTimeout(noteT); noteT = setTimeout(() => { noteT = 0; const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); } }
+  else if (t.dataset.note) { state.notes[t.dataset.note] = t.value; if (!t.value.trim()) delete state.notes[t.dataset.note]; clearTimeout(noteT); noteT = setTimeout(() => { noteT = 0; const s = $('#saved'); const ok = save(); if (s) s.textContent = ok ? 'ذخیره شد' : 'ذخیره نشد'; }, 400); }
   else if (t.id === 'find') $('#found').innerHTML = found(t.value);
   else if (t.id === 'nm') { state.name = t.value.trim() || 'نیلای'; save(); }
   else if (t.type === 'range') initLabs();
