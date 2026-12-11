@@ -250,7 +250,7 @@ function visual(v) {
 }
 function tabLearn(l) {
   const half = Math.min(2, l.body.length), para = a => a.map(p => `<p>${rich(p)}</p>`).join('');
-  return `${bubble('think', `<p class="hook">${rich(l.hook)}</p>`)}<article class="text">${para(l.body.slice(0, half))}${l.visualSVG ? `<figure class="pic">${l.visualSVG}</figure>` : ''}${para(l.body.slice(half))}</article>${visual(l.visual)}${l.lab ? labHTML(l.lab) : ''}
+  return `${bubble('think', `<p class="hook">${rich(l.hook)}</p>`)}<article class="text">${para(l.body.slice(0, half))}${l.visualSVG ? `<figure class="pic">${l.visualSVG}</figure>` : ''}${l.visualSVG2 ? `${para(l.body.slice(half, -1))}<figure class="pic">${l.visualSVG2}</figure>${para(l.body.slice(-1))}` : para(l.body.slice(half))}</article>${visual(l.visual)}${l.lab ? labHTML(l.lab) : ''}
 <section class="keys"><h3>یادت بماند</h3><ul>${(l.keyPoints || []).map(k => `<li>${rich(k)}</li>`).join('')}</ul></section>
 <section class="trap"><h3>اشتباه رایج</h3><p class="no">${rich(l.misconception.wrong)}</p><p>${rich(l.misconception.why)}</p><p class="yes">${rich(l.misconception.right)}</p></section>`;
 }
