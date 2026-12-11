@@ -61,7 +61,8 @@ const pct = p => fa(p > 0 && p < .01 ? 1 : Math.floor(p * 100)) + '٪';
 /* ---------- text: keep maths and English in the right direction ---------- */
 const DIG = '0-9۰-۹', SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ';
 const OP = /[=×÷≠≤≥≈≅↔→/^√+\-−<>،,]/, EDGE = /[\s.:|=×÷≠≤≥≈≅↔→/^<>+\-−]/;
-const RUN = new RegExp(`[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
+const INB = '(?:[^()\\u0621-\\u064a\\u067e-\\u06cc،,]|\\([^()،,\\u0621-\\u064a\\u067e-\\u06cc]{1,8}\\)){1,16}', PAIR = `\\(${INB}[،,]${INB}\\)`;
+const RUN = new RegExp(`[ .:]*(?:[A-Za-z]{1,2}[′']?(?: *[=:])? *)?${PAIR}(?: *= *${PAIR})*|[A-Za-z]?\\([^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}[،,][^()\\u0621-\\u064a\\u067e-\\u06cc]{1,12}\\)|[${DIG}${SUP}+\\-−×÷=≠<>≤≥≈≅↔→/^√π□A-Za-z′.٫٬:()\\[\\]|°\\u00a0 ]+`, 'g');
 const SIGN = new RegExp(`^[+\\-−][${DIG}A-Za-z(]`);
 const ltr = t => `<bdi class="m${t.length < 26 ? ' nb' : ''}" dir="ltr">${esc(t)}</bdi>`;
 function mathRun(run) {
